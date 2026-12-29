@@ -104,6 +104,24 @@ technical panel agree.
 - **Rule to prevent a repeat:** both agents use the exact file names in `docs/coordination/`.
   On Windows, do not create two files whose names differ only by upper/lower case.
 
+## Subframe update, 2026-12-29 (after D-22)
+
+The design side of these issues is now done in both Subframe screens and in `docs/design/`:
+
+| Issue | Design change made | Proposed status |
+|---|---|---|
+| I-01 | Score removed. "Evidence summary · Provisional" shows per-family counts (stock) and "Market evidence · Provisional · counts, not a score" (overview) | RESOLVED (design) |
+| I-02 | Evidence items show a direction badge, title, detail and source · as-of. No score, weight or 30-day trend | RESOLVED (design) |
+| I-03 | Forecast columns are Probability, 90% interval, Uncertainty and Historical reliability, with no "confidence" wording. Unavailable horizons show their reason | RESOLVED |
+| I-04 | Interaction spec now says "persists in this browser (`bvb.prefs.v1`)" | RESOLVED |
+| I-05 | Sector tile opens the Sector view inside Overview. Developments shows its empty state | RESOLVED (design) |
+| I-07 | India VIX shows Unavailable · source not verified; the panel leads with Nifty 500 realised volatility | RESOLVED (design); source check remains with Freebuff |
+| I-08 | Heatmap labelled "Size by constituent count"; tiles named after NSE sector indices | RESOLVED (design) |
+| I-09 | Market evidence panel designed for `/v1/market/evidence` | Waiting on contract v0.2/v1.0 (Freebuff) |
+| I-10 | Spec says overlays come from the API `series`, never recomputed | RESOLVED |
+
+Also aligned: the trend chart uses the Nifty 500 benchmark (D-05), the risk panel uses contract §5.9 fields, and explainability uses log-odds family contributions plus rule-based `invalidation` (no counterfactual percentages).
+
 ## Closed history
 
 - 2026-12-29: I-09 and I-12 resolved in contract v0.2 (market evidence endpoint added; next_event

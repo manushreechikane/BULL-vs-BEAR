@@ -37,7 +37,8 @@ Last update: 2026-12-29.
 |---|---|---|---|
 | S-01 | Design tokens, components, interaction spec, responsive spec | DONE | `docs/design/*` |
 | S-02 | Read `04-api-contract.md` and answer the 12 questions in §12 | **DONE** | Answers approved by user, D-22 |
-| S-03 | Update design docs after decisions: remove numeric Bull/Bear score, no score/model weight in evidence rows, no "confidence" number, persistence browser-local (not per user), Sectors/Developments as views | **IN PROGRESS** | Docs and both Subframe screens being updated (I-01 to I-10) |
+| S-03 | Update design docs after decisions: remove numeric Bull/Bear score, no score/model weight in evidence rows, no "confidence" number, persistence browser-local (not per user), Sectors/Developments as views | **DONE** | Docs and both Subframe screens updated; see INTEGRATION-ISSUES "Subframe update". The React reference code in `docs/design/source/` still needs re-exporting (S-06) |
+| S-06 | Re-export `docs/design/source/` code and PNGs from the updated screens | **PARTIAL** | Both `source/pages/*.tsx` re-exported 29 Dec (contract-aligned). PNGs in `docs/design/screens/` still to be downloaded by the user |
 | S-04 | Prototype design review (M2): map each screen element to an endpoint + empty/loading/stale state | TODO | After M1 |
 | S-05 | Frontend implementation | TODO | Only after M2 + approval |
 

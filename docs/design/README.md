@@ -14,7 +14,7 @@ Subframe exports React + Tailwind. There is no native Figma file.
 ## Design principles
 1. **Verdict, then evidence, then data.** Each screen answers "what does the model think and why" in its top band. Everything below backs that up.
 2. **Evidence, not instructions.** Two-sided arguments, signed contributions, and "what would change this view". The UI never uses buy/sell language (SEBI, see research §1).
-3. **Keep different numbers apart.** The evidence score, the probability, the interval, the confidence and the track record are each labelled for what they are.
+3. **Keep different numbers apart.** Evidence counts (provisional, never a score), the probability, the interval, the uncertainty and the track record are each labelled for what they are. Data the prototype lacks shows an unavailable state, never a placeholder.
 4. **Provenance everywhere.** Every evidence item names its source and as-of time.
 5. **Colour carries direction only.** Emerald and red appear only for bull/bear signals, always next to a sign or a word.
 6. **Dense, not cluttered.** Panels are separated by surface tone instead of borders, and figures use a monospaced face so columns line up.
