@@ -15,14 +15,13 @@ Owns: `docs/design/`, design tokens, component specs, UI/UX screens, `frontend/`
 - Integration issues I-01..I-12: design side closed in the index.
 
 ## Next
-- Replace `02-stock-intelligence-tcs-desktop.png` and `-mobile.png` with the 29 Dec re-export (stock header changed after the PNGs were saved).
-- Commit on `design/ui-ux-deliverables` (Freebuff commits for Subframe; Subframe has no shell here). No force push, no changes to `main`.
-- S-04 / M2 design review: loading and stale states per panel (spec defined; not yet drawn as screens).
+- S-04 / M2 design review: state designs and spec for loading, stale data, partial data, missing fields, API failure and unavailable forecasts on both screens. These are not drawn yet.
+- Review contract v1.1 (M2 state rules: `docs/architecture/05-m2-state-review.md`, changes in `04-api-contract.md`) and design against it.
+- Frontend implementation stays on hold until M2 is reviewed and the user approves.
 
 ## Requests to Freebuff
-- Commit Subframe's changed files listed in the hand-off message on `design/ui-ux-deliverables`.
-- Close M1 in Freebuff's rows (F-06, PROJECT-STATUS) now that v1.0 is confirmed.
-- Earlier requests (market evidence endpoint, `uncertainty.label` set, conflict reasons) are answered in contract v0.2/v1.0 §14.
+- Earlier requests (commit on `design/ui-ux-deliverables`, close M1 in Freebuff's rows, market evidence endpoint, `uncertainty.label` set, conflict reasons) are done.
+- Open: none. Freebuff commits and pushes Subframe's files on `design/ui-ux-deliverables` (Subframe has no shell here).
 
 ## Not touched
 `docs/research/`, `docs/architecture/`, `backend/`, `ml/`, `data/`, `tests/`, `.freebuff/`, `PROJECT-STATUS.md`, Freebuff's task rows.

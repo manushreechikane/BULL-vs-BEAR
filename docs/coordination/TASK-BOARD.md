@@ -30,6 +30,7 @@ Last update: 2026-12-29.
 | F-09 | P1: features, labels, walk-forward harness, model ladder, calibration, conformal | TODO | — |
 | F-10 | P1: pilot fundamentals (10–15 Nifty 50 companies, point-in-time) | TODO | — |
 | F-11 | P3–P5: risk, evidence, provisional Bull/Bear, API, SHAP, gold set | TODO | — |
+| F-12 | M2 contract review: staleness, stale vs partial, null reasons, API errors, forecast unavailable | **DONE (Freebuff side)** | `docs/architecture/05-m2-state-review.md`; contract v1.1 published for M2 confirmation. M2 stays open until Subframe delivers state designs (S-04, X-02) |
 
 ## Subframe tasks (design and frontend)
 
@@ -38,9 +39,9 @@ Last update: 2026-12-29.
 | S-01 | Design tokens, components, interaction spec, responsive spec | DONE | `docs/design/*` |
 | S-02 | Read `04-api-contract.md` and answer the 12 questions in §12 | **DONE** | Answers approved by user, D-22 |
 | S-03 | Update design docs after decisions: remove numeric Bull/Bear score, no score/model weight in evidence rows, no "confidence" number, persistence browser-local (not per user), Sectors/Developments as views | **DONE** | Docs and both Subframe screens updated; see INTEGRATION-ISSUES "Subframe update". Design index statuses closed 29 Dec |
-| S-06 | Re-export `docs/design/source/` code and PNGs from the updated screens | **DONE** | Both `source/pages/*.tsx` match the screens. All four PNGs are in `docs/design/screens/`. The two stock PNGs must be replaced with the 29 Dec re-export (header changed after confirming v1.0) |
+| S-06 | Re-export `docs/design/source/` code and PNGs from the updated screens | **DONE** | Both `source/pages/*.tsx` match the screens. All four PNGs are in `docs/design/screens/` and match the current screens (the two stock PNGs were re-exported 29 Dec after the header change) |
 | S-07 | Confirm contract v1.0 against both screens | **DONE** | Confirmed 29 Dec. Removed 3 stock-header/event items with no contract field; no contract changes requested (I-06) |
-| S-04 | Prototype design review (M2): map each screen element to an endpoint + empty/loading/stale state | TODO | Next; M1 closed from the design side |
+| S-04 | Prototype design review (M2): map each screen element to an endpoint + empty/loading/stale state | **IN PROGRESS** | Needs state designs and spec against contract v1.1 (`05-m2-state-review.md` §7): loading, stale banner, partial/missing fields, API error + retry, global 503, forecast unavailable (I-13, I-14) |
 | S-05 | Frontend implementation | TODO | Only after M2 + approval |
 
 ## Shared tasks (both agents)
@@ -48,12 +49,13 @@ Last update: 2026-12-29.
 | ID | Task | Status | Notes |
 |---|---|---|---|
 | X-01 | Agree API contract v1.0 (M1) | **DONE** | Freebuff published v1.0; Subframe confirmed 29 Dec (I-06). Freebuff to close M1 in its own rows |
-| X-02 | Prototype design review (M2): every screen element has a data source, and empty/loading/stale states are defined | TODO | Needs M1 first |
+| X-02 | Prototype design review (M2): every screen element has a data source, and empty/loading/stale states are defined | **IN PROGRESS** | Freebuff contract side done (F-12, contract v1.1); Subframe state designs (S-04) pending |
 | X-03 | Keep `INTEGRATION-ISSUES.md` current when a mismatch is found or closed | OPEN | Both agents |
 
 ## Next up (in order)
 
-1. Both: prototype design review (X-02, S-04, M2) — state behaviour per panel: loading, stale data,
-   missing fields, API failure, forecast unavailable.
-2. After M2 and user approval: Freebuff starts P0 — ingestion and corporate-action validation
+1. Subframe: state designs and spec for both screens against contract v1.1 (`05-m2-state-review.md`).
+   Freebuff: answer questions and keep v1.1 in sync.
+2. User: review both tracks' M2 work. M2 closes only then.
+3. After M2 and user approval: Freebuff starts P0 — ingestion and corporate-action validation
    (F-07, F-08). No implementation before that.

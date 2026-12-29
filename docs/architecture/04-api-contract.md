@@ -1,8 +1,9 @@
-# Bear vs Bull — API Contract (prototype, v1.0 — confirmed)
+# Bear vs Bull — API Contract (prototype, v1.1 — for M2 confirmation)
 
-Status: **v1.0 — confirmed by the UI/UX track on 2026-12-29.** Owner: backend/research track
-(Freebuff). Subframe checked both screens field by field against §4 and §5 and requested no
-contract changes. Milestone M1 (API agreement, P0a) is closed.
+Status: **v1.1 — published for M2 (states, freshness, absence, errors).** v1.0 was confirmed by
+the UI/UX track on 2026-12-29 and closed milestone M1 (API agreement, P0a). v1.1 is additive only:
+no field is renamed, removed or changes meaning. Owner: backend/research track (Freebuff). See
+`05-m2-state-review.md` for the reasoning behind the v1.1 changes.
 Date: 2026-12-29
 Parent: `03-system-architecture.md` §5. Source of truth for field names, meanings and absence rules.
 
@@ -33,7 +34,10 @@ when the field can be absent.
   "meta": {
     "as_of": "2026-12-28T10:00:00Z",
     "generated_at": "2026-12-28T13:05:00Z",
+    "expected_session": "2026-12-28",
+    "loaded_session": "2026-12-28",
     "data_status": "fresh",
+    "stale_reason": null,
     "sessions_missing": 0,
     "sources": [
       { "name": "NSE bhavcopy", "source_date": "2026-12-28", "url": "https://..." }
@@ -49,8 +53,11 @@ when the field can be absent.
 |---|---|
 | `as_of` | Market data time the payload reflects (ISO 8601, UTC). For EOD data: the close of the last loaded session |
 | `generated_at` | When the response was built |
-| `data_status` | `fresh` = last session loaded and validated. `stale` = last loaded session is older than the expected session. `partial` = some datasets or fields missing for the latest session. `unavailable` = payload cannot be built |
-| `sessions_missing` | Number of expected sessions absent for the datasets behind this payload (0 when fresh) |
+| `expected_session` | Latest trading session whose ingestion deadline (19:30 IST) has passed at `generated_at` (see §2.7) |
+| `loaded_session` | Latest validated session behind this payload: the oldest latest-validated session among the datasets this endpoint requires. For stock endpoints, the latest session on which the symbol traded and passed validation |
+| `data_status` | `fresh` = `loaded_session` = `expected_session` and all required datasets passed validation. `stale` = a required dataset has no validated session for `expected_session` (`sessions_missing` ≥ 1); data shown is from `loaded_session`. `partial` = `loaded_session` = `expected_session`, but some optional dataset or field is missing for that session. `unavailable` = payload cannot be built (HTTP 409) |
+| `stale_reason` | `null` unless `data_status` = `stale`: `ingestion_pending`, `ingestion_failed`, `validation_failed`, `source_unavailable`, `calendar_unavailable` |
+| `sessions_missing` | Number of trading sessions after `loaded_session` up to and including `expected_session` (0 when fresh) |
 | `sources` | Datasets used for this payload, with date and source URL |
 | `model_versions` | Model IDs that produced any number in the payload (empty if none) |
 | `disclaimer` | Fixed string, same on every response |
@@ -80,16 +87,28 @@ fresh one.
 | `family` | `technical`, `fundamental`, `risk`, `market`, `news` (`news` is absent at prototype) |
 | `regime_label` | `strong_bull`, `weak_bull`, `sideways`, `weak_bear`, `strong_bear`, `high_volatility`, `low_volatility`, `uncertain` |
 | `regime_model_class` | `risk_on`, `choppy`, `risk_off` |
-| `data_status` | `fresh`, `stale`, `partial`, `unavailable` |
+| `data_status` | `fresh`, `stale`, `partial`, `unavailable` (definitions in §2.1) |
+| `stale_reason` | `ingestion_pending`, `ingestion_failed`, `validation_failed`, `source_unavailable`, `calendar_unavailable` |
 | `forecast_status` | `ok`, `unavailable` |
-| `absence_reason` | `insufficient_history`, `model_not_accepted`, `not_in_prototype`, `not_in_pilot`, `data_missing`, `stale_data`, `source_not_available` |
+| `absence_reason` | `insufficient_history`, `model_not_accepted`, `not_in_prototype`, `not_in_pilot`, `data_missing`, `stale_data`, `source_not_available`, `not_validated`, `not_applicable_for_sector` |
 | `event_type` | `results`, `dividend`, `split`, `bonus`, `board_meeting`, `order_win`, `capex`, `management_change`, `regulatory_action`, `rating_action`, `buyback`, `fund_raise`, `legal`, `other` |
 
 ### 2.4 Absence rule (important)
 
-A field that cannot be computed is `null` and its object carries a sibling `reason` from
-`absence_reason`. The backend never returns 0, an empty string, or a forward-filled value in place
-of missing data. The frontend shows its defined empty/partial state for that field.
+A field that cannot be computed is `null` and carries a reason from `absence_reason`. The backend
+never returns 0, an empty string, or a forward-filled value in place of missing data. The frontend
+shows its defined empty/partial state for that field.
+
+Reason naming rules (v1.1, full audit in `05-m2-state-review.md` §3):
+1. A value inside its own object carries a sibling `reason` in that object:
+   `india_vix: { "value": null, "reason": "source_not_available" }`.
+2. A nullable scalar in a parent object carries `<field>_reason` in the same parent:
+   `score: null, "score_reason": "not_validated"`.
+3. A list with no items is `[]`, never `null`.
+4. Exception: warm-up fields in `series` (`sma50`, `sma200`, `bb_upper`, `bb_lower`) are `null`
+   until their window is filled (50, 200, 20 sessions) and carry no reason. The frontend hides
+   that overlay line until its first non-null value.
+5. Reason codes come only from `absence_reason`. No free-text reasons.
 
 Example:
 
@@ -100,16 +119,22 @@ Example:
 ### 2.5 Errors
 
 ```json
-{ "error": { "code": "symbol_not_found", "message": "Symbol not in Nifty 500.", "detail": {} } }
+{ "error": { "code": "symbol_not_found", "message": "Symbol not in Nifty 500.", "detail": {}, "retryable": false } }
 ```
 
-| HTTP | `code` | When |
-|---|---|---|
-| 400 | `bad_request` | Bad parameter (e.g. unknown `range`, horizon not in {5,21,63}) |
-| 404 | `symbol_not_found` | Symbol not in the prototype universe |
-| 409 | `data_unavailable` | Dataset needed for this endpoint has not been loaded yet |
-| 500 | `internal_error` | Unexpected failure (logged) |
-| 503 | `service_not_ready` | Daily job running or database not ready |
+An error response carries no `data`. One failed request never blanks the page.
+
+| HTTP | `code` | When | Level | `retryable` | Frontend behaviour |
+|---|---|---|---|---|---|
+| 400 | `bad_request` | Bad parameter (e.g. unknown `range`, horizon not in {5,21,63}) | Panel (client bug) | `false` | One-line panel error; no auto retry; fix the request |
+| 404 | `symbol_not_found` | Symbol not in the prototype universe | Stock page | `false` | "Symbol is not in the Nifty 500 prototype universe"; search and navigation stay usable |
+| 409 | `data_unavailable` | Dataset needed for this endpoint has not been loaded (data_status `unavailable`) | Panel | `false` until the dataset is ready | "Data for this panel is not ready yet" + manual retry link; `/v1/status/data` shows readiness |
+| 500 | `internal_error` | Unexpected failure (logged) | Panel | `true` | Panel error + retry link. One automatic retry after 2 s, then manual only |
+| 503 | `service_not_ready` | Daily job running or database not ready; sends `Retry-After` (seconds, default 60) | Global | `true` | Global banner. Follow `Retry-After`. Last successful data stays visible with its original timestamps, marked "last updated". Stop after 3 attempts, then manual reload |
+
+Network error or timeout (10 s) is handled like 500. Retries: read-only GETs, so retries are safe.
+Never retry 400 or 404; never auto-retry 409. Last-good data is kept in memory for the page session
+and shown with its own `as_of`; it is never re-timestamped as fresh.
 
 ### 2.6 Copy rules that the contract enforces
 
@@ -119,6 +144,27 @@ Example:
 - No evidence item has a `score` or `weight` field.
 - No "confidence" scalar exists. Uncertainty is the forecast interval (see §6).
 - Every number in `template_lines` cites `evidence_ids`.
+
+### 2.7 Freshness and staleness (v1.1)
+
+Full rules and examples: `05-m2-state-review.md` §1–§2. Summary:
+
+- Session logic uses the Asia/Kolkata (IST) calendar. `ref.trading_calendar` (NSE holiday master)
+  marks each date as trading or non-trading. Weekends are non-trading. The calendar must cover
+  today and at least the next 30 days. Codes never guess holidays.
+- Times on a trading day D: close 15:30 IST; daily job starts 18:30 IST; **ingestion deadline
+  19:30 IST**.
+- `expected_session` at `generated_at` T = latest trading day D with D 19:30 IST ≤ T.
+- `loaded_session` = oldest latest-validated session among the datasets the endpoint requires.
+  For a stock endpoint, the latest session on which the symbol traded and passed validation.
+  A symbol that did not trade on `expected_session` is not stale; `summary.price.last_traded_session`
+  gives its last traded date.
+- `stale` means the payload is from an older session (banner). `partial` means current session,
+  some fields or one optional dataset missing (inline field states, no banner). Never one state
+  for both.
+- A late-declared exchange holiday is fixed in the calendar; until then the status stays `stale`
+  with `stale_reason: source_unavailable`.
+- `/v1/status/data` gives the same per-dataset view and drives the global data-status line.
 
 ---
 
@@ -163,7 +209,8 @@ Example:
       "probabilities_reason": "model_not_accepted"
     },
     "regime_history": [
-      { "trade_date": "2026-12-24", "label": "weak_bull", "probability": null }
+      { "trade_date": "2026-12-24", "label": "weak_bull", "probability": null,
+        "probability_reason": "model_not_accepted" }
     ],
     "breadth": {
       "universe_size": 500, "advancers": 312, "decliners": 171, "unchanged": 17,
@@ -186,7 +233,8 @@ Example:
 Definitions:
 - `regime.label` — ex-ante rule from Stage 2 §10.3, computed with data up to t only.
 - `regime.probabilities` — `{ "risk_on": p, "choppy": p, "risk_off": p }` only if a regime model
-  passed Track A. Otherwise `null` with a reason. `regime_history[].probability` follows the same rule.
+  passed Track A. Otherwise `null` with a reason. `regime_history[].probability` follows the same rule
+  and carries `probability_reason`.
 - `india_vix` — needs an NSE VIX source that is not yet verified; stays `null` with
   `source_not_available` until the ingestion check passes. The panel shows its partial state.
 - No aggregate market Bull/Bear score field.
@@ -208,7 +256,8 @@ Series for the Nifty trend chart (regime strip + moving averages).
 ```
 
 `series` includes a warm-up lookback (200 sessions) before `range` so `sma50`/`sma200` are valid
-from the first visible bar. `null` until enough history exists.
+from the first visible bar. Before warm-up ends, `sma50`/`sma200`/`bb_upper`/`bb_lower` are `null`
+without a reason (absence rule 4). The frontend hides that line until its first non-null value.
 
 ### 4.3 `GET /v1/market/sectors?period=1d|5d|21d|63d`
 
@@ -356,7 +405,8 @@ Empty query → `results: []`; no error.
   "as_of": "2026-12-28T10:00:00Z",
   "price": {
     "close": 4120.5, "change_1d_pct": 0.52, "change_5d_pct": 1.4, "change_21d_pct": 3.1,
-    "volume": 2130044, "delivery_pct": 0.41, "adjusted_basis": "price_adjusted"
+    "volume": 2130044, "delivery_pct": 0.41, "delivery_pct_reason": null,
+    "last_traded_session": "2026-12-28", "adjusted_basis": "price_adjusted"
   },
   "evidence_summary": [
     { "family": "technical", "pro_count": 5, "con_count": 3, "neutral_count": 2 },
@@ -370,6 +420,10 @@ Empty query → `results: []`; no error.
 
 All price changes are dividends/splits-adjusted. `risk_conflict.active` = strong bullish evidence
 AND risk in top decile (Stage 2 §11). Shown as a separate banner, never inside evidence counts.
+`delivery_pct` is `null` with `delivery_pct_reason: "data_missing"` when the delivery file is
+missing for `loaded_session`. `sector` is `null` with `sector_reason: "source_not_available"` only
+if the master has no sector mapping. `last_traded_session` is never null: for a suspended symbol it
+is older than `loaded_session` and the symbol is not marked stale.
 
 ### 5.3 `GET /v1/stocks/{symbol}/prices?range=1m|3m|6m|1y|5y`
 
@@ -420,8 +474,10 @@ Values only, grouped by family. Not signals, not scores.
 }
 ```
 
-`levels` may be `null` with a reason when history is short or swing confirmation is not yet
-complete. Indicator set follows Stage 2 §3.2 (VWAP not included).
+`levels` may be `null` with `levels_reason: "insufficient_history"` when history is short or swing
+confirmation is not yet complete. Any indicator `value` that cannot be computed is `null` with
+`value_reason: "insufficient_history"` or `"data_missing"`. Indicator set follows Stage 2 §3.2
+(VWAP not included).
 
 ### 5.5 `GET /v1/stocks/{symbol}/fundamentals`
 
@@ -447,10 +503,16 @@ Only for the pilot sample. Non-pilot symbols return `status: "not_in_pilot"`.
 }
 ```
 
+`status`: `ok` | `not_in_pilot` (symbol outside the pilot sample) | `unavailable` (pilot symbol,
+dataset or snapshot missing). `reason` is `null` when `status` is `ok`; otherwise one code:
+`not_in_pilot`, `data_missing`, `stale_data`.
+
 Point-in-time rule: the response is "as known at `meta.as_of`" — the latest disclosure with
-`announced_at <= as_of`. `sector_percentile`/`own_history_percentile` are `null` with a reason
-when peer or history counts are too small. Sectors without a metric (e.g. ROCE for a bank) return
-`value: null, reason: "not_applicable_for_sector"`.
+`announced_at <= as_of`. `sector_percentile`, `sector_peer_count` and `own_history_percentile`
+are `null` with `percentile_reason: "insufficient_history"` when peer or history counts are too
+small. Sectors without a metric (e.g. ROCE for a bank) return
+`value: null, reason: "not_applicable_for_sector"` on the ratio. `f_score` is `null` with
+`f_score_reason: "insufficient_history"` or `"data_missing"` when it cannot be computed.
 
 ### 5.6 `GET /v1/stocks/{symbol}/evidence?family=&direction=`
 
@@ -589,15 +651,27 @@ One object per horizon. Default all three. Invalid horizon → 400.
 | Field | Meaning | How computed | Can be absent? |
 |---|---|---|---|
 | `p_positive_after_cost` | Calibrated probability that the forward return over the horizon beats the round-trip cost threshold | Classifier output, calibrated on a validation window per fold | Yes: whole forecast `unavailable` with reason |
-| `interval` | 90% prediction interval for the forward return, in percent, with empirical coverage | Split conformal on the most recent calibration window | Yes: `interval: null` + reason |
-| `uncertainty` | Width of the interval; a label `narrow/typical/wide` from the training-window distribution of widths | `high_pct − low_pct`, divided by median training width | Same as `interval` |
-| `historical_reliability` | Out-of-sample record for this model + horizon + current regime: n, base rate, hit rate, Brier, link to the curve | Walk-forward test folds | Yes: `null` + `insufficient_history` when n < 100 |
+| `interval` | 90% prediction interval for the forward return, in percent, with empirical coverage | Split conformal on the most recent calibration window | Yes: `interval: null` + `interval_reason` |
+| `uncertainty` | Width of the interval; a label `narrow/typical/wide` from the training-window distribution of widths | `high_pct − low_pct`, divided by median training width | Yes: `uncertainty: null` + `uncertainty_reason` (same code as `interval_reason`) |
+| `historical_reliability` | Out-of-sample record for this model + horizon + current regime: n, base rate, hit rate, Brier, link to the curve | Walk-forward test folds | Yes: `null` + `reliability_reason` (`insufficient_history` when n < 100, or `data_missing`) |
 | ~~confidence~~ | Not returned as a number | — | — |
 
 Rules:
-- If Track A fails for that horizon, or the product has no accepted model for that horizon, or a
-  reliability slice has n < 100, the object is absent with a reason. The frontend shows the
-  defined empty state, not a placeholder value.
+- If Track A fails for that horizon, or the product has no accepted model for that horizon, the
+  horizon is `unavailable` with reason `model_not_accepted`. The frontend shows the defined empty
+  state, not a placeholder value.
+- Reason precedence for one horizon (first match wins): `model_not_accepted` →
+  `insufficient_history` (symbol has fewer than 252 adjusted sessions, or reliability slice
+  n < 100) → `stale_data` → `data_missing` → `source_not_available`.
+- The horizon object is omitted in full when `status` is `unavailable`: only `horizon_days`,
+  `status`, `reason` are present. No nested placeholder objects.
+- Partial blocks: a horizon can be `ok` with `interval` null (`interval_reason`) and/or
+  `historical_reliability` null (`reliability_reason`); `probability` stays visible. If
+  `probability` cannot be computed, the whole horizon is `unavailable`.
+- UI rules (full table in `05-m2-state-review.md` §5): retry link only for `data_missing` (and
+  under the stale banner for `stale_data`); no retry for `model_not_accepted`,
+  `insufficient_history`, `source_not_available`. If all requested horizons are unavailable, the
+  panel shows one empty state, not one error per horizon.
 - `p_positive_after_cost` is never displayed next to the label "confidence" or "accuracy".
 - `hit_rate` is the share of predictions where the predicted direction matched the outcome; shown
   with `base_rate` and `n` together.
@@ -624,7 +698,11 @@ Rules:
 ```
 
 `var.value_pct` and `cvar.value_pct` are losses in percent (negative numbers). Risk-free rate is
-0 in the prototype (documented). Nulls with reason when history is too short.
+0 in the prototype (documented). When history is too short, any of `volatility_annualised_pct`,
+`vol_20d_annualised_pct`, `max_drawdown`, `var`, `cvar`, `sharpe`, `sortino`, `beta` is `null`
+with a sibling `<field>_reason: "insufficient_history"` in the same object (e.g.
+`max_drawdown: null, max_drawdown_reason: "insufficient_history"`). `conflict_flag` and
+`conflict_flag.active` are never null.
 
 **Enums for the banner (answers Subframe requests 2 and 4):**
 - `conflict_flag.reasons` (list, empty when `active` is false): `volatility_top_decile`,
@@ -665,7 +743,10 @@ Rules:
 ```
 
 `contribution` is on the model's log-odds scale (positive = pushes toward the positive class).
-`template_lines` come from fixed templates; no LLM. `null` + reason if no accepted model.
+`template_lines` come from fixed templates; no LLM. When no accepted model exists, the response is
+`status: "unavailable", reason: "model_not_accepted", model_id: null, top_features: [],
+family_contributions: [], template_lines: []` (lists are `[]`, never `null`). `status` is `ok`
+otherwise.
 
 ---
 
@@ -722,18 +803,22 @@ in-memory fallback with a one-line note. No personal data. No server sync.
 
 ---
 
-## 8. States the contract supports
+## 8. States the contract supports (v1.1: stale and partial are separate)
 
 | State | Source | UI behaviour |
 |---|---|---|
 | Loading | request in flight | Skeleton at final size (per design) |
 | Fresh | `meta.data_status = "fresh"` | Normal render with `as_of` |
-| Stale | `meta.data_status = "stale"` or `partial` | Stale banner + `sessions_missing` |
-| Field absent | `null` + `reason` | One-line state + retry link |
+| Stale | `meta.data_status = "stale"` | **Panel-level stale banner**: "Stale data · showing close of `<loaded_session>` · `<sessions_missing>` session(s) missing". Values from the older session keep their `as_of`. Top bar shows `loaded_session`. No auto retry; "Check again" link allowed |
+| Partial | `meta.data_status = "partial"` | **No stale banner.** Panel renders for the current session. Each missing field shows its one-line state with reason. Quiet panel-header note: "Some data missing for `<expected_session>`". Retry link only for `data_missing` |
+| Unavailable | `meta.data_status = "unavailable"` (HTTP 409) | Panel shows "Data for this panel is not ready yet" + manual retry link; `/v1/status/data` shows readiness |
+| Field absent | `null` + reason (absence rule §2.4) | One-line state with the reason. No placeholder numbers. Retry link only for `data_missing` (and `stale_data` under the stale banner) |
 | Not in prototype | `reason: "not_in_prototype"` | Defined empty state, no placeholder numbers |
-| Not in pilot | `reason: "not_in_pilot"` | Fundamentals panel shows pilot scope note |
-| Error | error envelope + HTTP code | Panel-level error with retry; never blank page |
-| Service not ready | 503 | Global banner; last data stays with timestamps |
+| Not in pilot | `reason: "not_in_pilot"` | Fundamentals panel shows the pilot scope note |
+| Forecast unavailable | `forecast_status = "unavailable"` + reason (§5.8) | Per-horizon reason; one panel empty state when all requested horizons are unavailable |
+| Error | error envelope + HTTP code (§2.5) | Panel-level error with retry; never a blank page. 404 = stock page message |
+| Service not ready | 503 + `Retry-After` | Global banner; follow `Retry-After`; last data stays with its timestamps |
+| Network / timeout | no response in 10 s | Same as 500: one automatic retry, then panel error + retry link |
 
 ---
 
@@ -826,6 +911,13 @@ questions stay here as the record.
 - v1.0 (2026-12-29): §12 answers approved as D-22 and merged into the contract; published for
   confirmation by the UI/UX track. No field changes from v0.2. Confirmed by the UI/UX track the
   same day (I-06); M1 closed.
+- v1.1 (2026-12-29): M2 state review (`05-m2-state-review.md`). Additive only. `meta` adds
+  `expected_session`, `loaded_session`, `stale_reason`; `data_status` definitions split `stale`
+  from `partial`; new §2.7 freshness and staleness rules (trading calendar, 19:30 IST deadline);
+  absence-reason naming rules and named reason fields for every nullable field; enum adds
+  `not_validated`, `not_applicable_for_sector` (`absence_reason`) and `stale_reason`; error
+  `retryable` field plus endpoint/panel/global levels and retry rules; §5.8 forecast reason
+  precedence and partial-block rules; §5.2 `last_traded_session`; §8 state table rewritten.
 
 ---
 

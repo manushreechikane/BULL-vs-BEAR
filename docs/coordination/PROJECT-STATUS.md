@@ -39,9 +39,9 @@ is approved.
 | Stage 1 research — discovery, data sources, SEBI | `docs/research/01-discovery-and-data.md` | Approved by user |
 | Stage 2 research — quantitative methodology | `docs/research/02-quantitative-methodology.md` | **Frozen** (corrections applied, 2026-12-29) |
 | Stage 3 — architecture, database, security, roadmap, cost | `docs/architecture/03-system-architecture.md` | **Frozen** (2026-12-29) |
-| API contract | `docs/architecture/04-api-contract.md` | **v1.0 confirmed (2026-12-29)** — §12 answers approved as D-22; Subframe confirmed against both screens; M1 closed |
+| API contract | `docs/architecture/04-api-contract.md` | **v1.1 for M2 (2026-12-29)** — v1.0 confirmed closed M1; v1.1 adds state, freshness, absence, error and forecast rules (additive) |
 | Coordination files | `docs/coordination/*` | Created 2026-12-29 |
-| M2 input (backend side) | `docs/architecture/04-api-contract.md` | For each screen panel: state rules for loading, stale, missing fields, API failure, forecast unavailable |
+| M2 review (backend side) | `docs/architecture/05-m2-state-review.md` | **Done (2026-12-29)** — staleness, stale vs partial, null reasons, API errors and retries, forecast unavailable; contract v1.1 published for M2 confirmation |
 | Implementation (P0: ingestion, corporate-action validation) | `backend/`, `ml/` | **Not started** — starts after M2 and user approval |
 | Last update | — | 2026-12-29 |
 
@@ -56,9 +56,9 @@ is approved.
 | Interaction spec | `docs/design/03-interaction-spec.md` | Delivered (reviewed by user) |
 | Responsive spec | `docs/design/04-responsive.md` | Delivered |
 | Design README | `docs/design/README.md` | Delivered |
-| API contract confirmation (questions in `04-api-contract.md` §12) | — | Pending |
-| Design doc updates after decisions (see `INTEGRATION-ISSUES.md`) | `docs/design/` | Pending |
-| Prototype design review (M2) | — | Pending |
+| API contract confirmation (questions in `04-api-contract.md` §12) | — | **Confirmed v1.0 (2026-12-29; I-06)** |
+| Design doc updates after decisions (see `INTEGRATION-ISSUES.md`) | `docs/design/` | **Done (2026-12-29)** — README wording, component and interaction specs, static-reference note, screens and PNGs |
+| Prototype design review (M2) | — | Pending — state designs and spec for loading, stale, partial, missing fields, API error, forecast unavailable |
 | Frontend implementation | `frontend/` | Not started (needs approval) |
 | Last update | — | 2026-12-29 |
 
