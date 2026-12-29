@@ -1,0 +1,7 @@
+# Agent workspace data (Freebuff). Do not commit.
+.freebuff/
+
+# OS and editor noise
+.DS_Store
+Thumbs.db
+*.swp

@@ -1,0 +1,74 @@
+/* Bear vs Bull design tokens — Tailwind v4 theme.
+   Source of truth: the Subframe project theme. Regenerate from Subframe rather than editing by hand. */
+
+@theme {
+  /* Surface */
+  --color-page-background: rgb(12 13 14);   /* #0c0d0e */
+  --color-surface: rgb(20 22 24);           /* #141618 */
+  --color-surface-raised: rgb(27 30 33);    /* #1b1e21 */
+  --color-surface-hover: rgb(34 38 42);     /* #22262a */
+  --color-rule: rgb(38 42 46);              /* #262a2e */
+  --color-rule-strong: rgb(53 58 64);       /* #353a40 */
+
+  /* Text */
+  --color-default-font: rgb(231 233 235);   /* #e7e9eb */
+  --color-subtext-color: rgb(161 168 175);  /* #a1a8af */
+  --color-muted-font: rgb(133 141 149);     /* #858d95 */
+
+  /* Signal */
+  --color-bull-300: rgb(111 211 165);       /* #6fd3a5  text on dark */
+  --color-bull-500: rgb(47 179 122);        /* #2fb37a  bars, lines, markers */
+  --color-bull-800: rgb(26 74 53);          /* #1a4a35  strong tint */
+  --color-bull-900: rgb(17 38 29);          /* #11261d  soft tint */
+  --color-bear-300: rgb(240 138 140);       /* #f08a8c */
+  --color-bear-500: rgb(224 72 78);         /* #e0484e */
+  --color-bear-800: rgb(90 34 36);          /* #5a2224 */
+  --color-bear-900: rgb(42 20 22);          /* #2a1416 */
+  --color-neutral-signal: rgb(154 163 171); /* #9aa3ab */
+  --color-focus: rgb(231 233 235);          /* #e7e9eb */
+
+  /* Type scale */
+  --text-display: 40px;
+  --text-display--font-weight: 600;
+  --text-display--letter-spacing: -0.02em;
+  --text-display--line-height: 44px;
+  --text-heading-2: 20px;
+  --text-heading-2--font-weight: 600;
+  --text-heading-2--letter-spacing: -0.01em;
+  --text-heading-2--line-height: 26px;
+  --text-heading-3: 14px;
+  --text-heading-3--font-weight: 600;
+  --text-heading-3--line-height: 20px;
+  --text-body: 13px;
+  --text-body--font-weight: 400;
+  --text-body--line-height: 19px;
+  --text-body-bold: 13px;
+  --text-body-bold--font-weight: 500;
+  --text-body-bold--line-height: 19px;
+  --text-caption: 12px;
+  --text-caption--font-weight: 400;
+  --text-caption--line-height: 16px;
+  --text-figure: 13px;
+  --text-figure--font-weight: 400;
+  --text-figure--line-height: 19px;
+  --text-figure-large: 24px;
+  --text-figure-large--font-weight: 500;
+  --text-figure-large--letter-spacing: -0.02em;
+  --text-figure-large--line-height: 30px;
+
+  /* Font families */
+  --font-display: "Schibsted Grotesk";
+  --font-heading-2: "Schibsted Grotesk";
+  --font-heading-3: "Schibsted Grotesk";
+  --font-body: "IBM Plex Sans";
+  --font-body-bold: "IBM Plex Sans";
+  --font-caption: "IBM Plex Sans";
+  --font-figure: "IBM Plex Mono";
+  --font-figure-large: "IBM Plex Mono";
+
+  /* Radii */
+  --radius-small: 2px;
+  --radius-medium: 4px;
+}
+
+@custom-variant mobile (@media (max-width: 767px));

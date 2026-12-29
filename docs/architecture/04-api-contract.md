@@ -1,0 +1,840 @@
+# Bear vs Bull — API Contract (prototype, v0.2 — proposal for agreement)
+
+Status: **PROPOSED — not frozen.** Owner: backend/research track (Freebuff). Needs confirmation
+from the UI/UX track before code starts (milestone P0a).
+Date: 2026-12-29
+Parent: `03-system-architecture.md` §5. Source of truth for field names, meanings and absence rules.
+
+Purpose of this document: the frontend and the backend must not invent data separately. Every
+number on a screen must map to a field defined here, with a stated calculation and a stated reason
+when the field can be absent.
+
+---
+
+## 1. Prototype scope for this contract
+
+- Universe: **Nifty 500** (point-in-time membership). Any Nifty 500 member symbol can be queried.
+- Data: end-of-day NSE bhavcopy, NSE corporate actions, NSE index and sector index prices,
+  point-in-time fundamentals for the pilot sample (10–15 Nifty 50 companies first), exchange
+  announcement headlines (manual gold set only at P).
+- **Not in prototype:** automated news feed, sentiment scores in the API, accounts, server-side
+  watchlist, alerts, intraday, numeric Bull/Bear score.
+- Endpoints are read-only. No writes. No recommendation endpoints.
+
+---
+
+## 2. Conventions
+
+### 2.1 Envelope (every endpoint except `/v1/health`)
+
+```json
+{
+  "meta": {
+    "as_of": "2026-12-28T10:00:00Z",
+    "generated_at": "2026-12-28T13:05:00Z",
+    "data_status": "fresh",
+    "sessions_missing": 0,
+    "sources": [
+      { "name": "NSE bhavcopy", "source_date": "2026-12-28", "url": "https://..." }
+    ],
+    "model_versions": ["xgb_dir_5d@1.0.0"],
+    "disclaimer": "Educational research tool. Not investment advice. Not SEBI registered."
+  },
+  "data": {}
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `as_of` | Market data time the payload reflects (ISO 8601, UTC). For EOD data: the close of the last loaded session |
+| `generated_at` | When the response was built |
+| `data_status` | `fresh` = last session loaded and validated. `stale` = last loaded session is older than the expected session. `partial` = some datasets or fields missing for the latest session. `unavailable` = payload cannot be built |
+| `sessions_missing` | Number of expected sessions absent for the datasets behind this payload (0 when fresh) |
+| `sources` | Datasets used for this payload, with date and source URL |
+| `model_versions` | Model IDs that produced any number in the payload (empty if none) |
+| `disclaimer` | Fixed string, same on every response |
+
+Panel-level freshness: panels on Market Overview and Stock Intelligence have separate data
+sources. Each endpoint envelope carries its own `data_status`, so one stale panel never hides a
+fresh one.
+
+### 2.2 Units and naming
+
+| Rule | Value |
+|---|---|
+| Timestamps | ISO 8601 UTC (`2026-12-28T10:00:00Z`) |
+| Session dates | `YYYY-MM-DD` (IST trading session) |
+| Probabilities and rates | decimal 0–1 (`0.56` = 56%) |
+| Percentage changes / returns | **percent units** with `_pct` suffix (`1.24` = +1.24%, `-0.85` = −0.85%) |
+| Prices | INR, rupee value (`1890.50`) |
+| Quantities | shares (`124503`, `delivery_pct` = 0–1 decimal) |
+| Ratios | decimal (`roe: 0.184` = 18.4%), unit shown in the `unit` field of ratio objects |
+| `symbol` | NSE symbol, uppercase (`TCS`, `RELIANCE`, `BAJFINANCE`). Paths use `symbol`; response includes `isin` |
+
+### 2.3 Enumerations (fixed; frontend maps to labels and colours)
+
+| Enum | Values |
+|---|---|
+| `direction` | `pro` (bullish), `con` (bearish), `neutral` |
+| `family` | `technical`, `fundamental`, `risk`, `market`, `news` (`news` is absent at prototype) |
+| `regime_label` | `strong_bull`, `weak_bull`, `sideways`, `weak_bear`, `strong_bear`, `high_volatility`, `low_volatility`, `uncertain` |
+| `regime_model_class` | `risk_on`, `choppy`, `risk_off` |
+| `data_status` | `fresh`, `stale`, `partial`, `unavailable` |
+| `forecast_status` | `ok`, `unavailable` |
+| `absence_reason` | `insufficient_history`, `model_not_accepted`, `not_in_prototype`, `not_in_pilot`, `data_missing`, `stale_data`, `source_not_available` |
+| `event_type` | `results`, `dividend`, `split`, `bonus`, `board_meeting`, `order_win`, `capex`, `management_change`, `regulatory_action`, `rating_action`, `buyback`, `fund_raise`, `legal`, `other` |
+
+### 2.4 Absence rule (important)
+
+A field that cannot be computed is `null` and its object carries a sibling `reason` from
+`absence_reason`. The backend never returns 0, an empty string, or a forward-filled value in place
+of missing data. The frontend shows its defined empty/partial state for that field.
+
+Example:
+
+```json
+"forecast": { "status": "unavailable", "reason": "model_not_accepted" }
+```
+
+### 2.5 Errors
+
+```json
+{ "error": { "code": "symbol_not_found", "message": "Symbol not in Nifty 500.", "detail": {} } }
+```
+
+| HTTP | `code` | When |
+|---|---|---|
+| 400 | `bad_request` | Bad parameter (e.g. unknown `range`, horizon not in {5,21,63}) |
+| 404 | `symbol_not_found` | Symbol not in the prototype universe |
+| 409 | `data_unavailable` | Dataset needed for this endpoint has not been loaded yet |
+| 500 | `internal_error` | Unexpected failure (logged) |
+| 503 | `service_not_ready` | Daily job running or database not ready |
+
+### 2.6 Copy rules that the contract enforces
+
+- No field, label, or `template_lines` text contains buy, sell, hold, target price, stop loss,
+  top picks, model portfolio, or recommendation language.
+- No aggregate Bull/Bear score field exists in the prototype.
+- No evidence item has a `score` or `weight` field.
+- No "confidence" scalar exists. Uncertainty is the forecast interval (see §6).
+- Every number in `template_lines` cites `evidence_ids`.
+
+---
+
+## 3. Mismatch resolutions (answer to the review)
+
+| # | UI spec | Backend contract | Frontend change needed |
+|---|---|---|---|
+| A | Bull/Bear weighted score −100 to +100 | No score; `bull-bear` returns counts per family + items + `label: "provisional"` | Replace the score figure with for/against/neutral counts per family; header reads "Evidence summary (provisional)" |
+| B | Evidence row: score, bar length from score, model weight, 30-day trend | Item has `direction`, `family`, `title`, `detail`, `source`, `as_of`, `factor_tag`. No `score`, no `weight` | Remove score number and model-weight line. A direction badge and the plain reason stay. Optional later: factual 30-day change in counts per family (no score) |
+| C | Probability, interval, confidence, reliability shown separately | Exact fields in §6; "confidence" not returned; uncertainty = interval width | Label the four blocks exactly as in §6; show `uncertainty` (interval width) where the spec said "confidence" |
+| D | Sectors module; Developments | `/v1/market/sectors`, `/v1/market/sectors/{sector_id}`, `/v1/market/developments`, `/v1/stocks/{symbol}/evidence?family=news` | Sectors = a view opened from Market Overview (not new nav). Developments = feed from one endpoint; at prototype returns `not_available_in_prototype` and shows its empty state |
+
+---
+
+## 4. Market endpoints
+
+### 4.1 `GET /v1/market/overview?horizon=1|5|21`
+
+`horizon` in trading sessions (UI 1D → 1, 5D → 5, 1M → 21). Default 5. Invalid value → 400.
+
+```json
+{
+  "meta": { ... },
+  "data": {
+    "horizon_sessions": 5,
+    "benchmark": {
+      "index_id": "NIFTY500", "name": "Nifty 500",
+      "level": 22890.45, "as_of": "2026-12-28T10:00:00Z",
+      "change_1d_pct": 0.42, "change_5d_pct": 1.10, "change_21d_pct": -0.85
+    },
+    "regime": {
+      "as_of": "2026-12-28T10:00:00Z",
+      "label": "weak_bull",
+      "method": "rule",
+      "rule_version": "regime_rule_v1",
+      "components": {
+        "trend": { "state": "above_200dma", "benchmark_above_200dma_days": 41 },
+        "volatility": { "realised_vol_20d_pct": 11.8, "percentile_3y": 0.34 },
+        "breadth": { "pct_above_50dma": 0.58 }
+      },
+      "probabilities": null,
+      "probabilities_reason": "model_not_accepted"
+    },
+    "regime_history": [
+      { "trade_date": "2026-12-24", "label": "weak_bull", "probability": null }
+    ],
+    "breadth": {
+      "universe_size": 500, "advancers": 312, "decliners": 171, "unchanged": 17,
+      "pct_above_50dma": 0.58, "pct_above_200dma": 0.63
+    },
+    "indices": [
+      { "index_id": "NIFTY50", "name": "Nifty 50", "level": 26110.20,
+        "change_1d_pct": 0.35, "change_5d_pct": 0.95, "change_21d_pct": -0.40 }
+    ],
+    "india_vix": { "value": null, "reason": "source_not_available" },
+    "evidence_summary": [
+      { "family": "market", "pro_count": 4, "con_count": 2, "neutral_count": 1,
+        "latest_as_of": "2026-12-28T10:00:00Z" }
+    ],
+    "developments": { "status": "not_available_in_prototype", "items": [] }
+  }
+}
+```
+
+Definitions:
+- `regime.label` — ex-ante rule from Stage 2 §10.3, computed with data up to t only.
+- `regime.probabilities` — `{ "risk_on": p, "choppy": p, "risk_off": p }` only if a regime model
+  passed Track A. Otherwise `null` with a reason. `regime_history[].probability` follows the same rule.
+- `india_vix` — needs an NSE VIX source that is not yet verified; stays `null` with
+  `source_not_available` until the ingestion check passes. The panel shows its partial state.
+- No aggregate market Bull/Bear score field.
+
+### 4.2 `GET /v1/market/benchmark/prices?index=NIFTY500&range=1m|3m|6m|1y|5y`
+
+Series for the Nifty trend chart (regime strip + moving averages).
+
+```json
+"data": {
+  "index_id": "NIFTY500",
+  "range": "1y",
+  "series": [
+    { "trade_date": "2026-01-02", "close": 22100.10, "sma50": null, "sma200": null,
+      "regime_label": "sideways" }
+  ],
+  "regime_history": [ { "trade_date": "2026-01-02", "label": "sideways" } ]
+}
+```
+
+`series` includes a warm-up lookback (200 sessions) before `range` so `sma50`/`sma200` are valid
+from the first visible bar. `null` until enough history exists.
+
+### 4.3 `GET /v1/market/sectors?period=1d|5d|21d|63d`
+
+Sector heatmap on Market Overview. `period` default `1d`.
+
+```json
+"data": {
+  "period": "1d",
+  "as_of": "2026-12-28T10:00:00Z",
+  "sectors": [
+    { "sector_id": "NIFTY_BANK", "name": "Nifty Bank", "index_symbol": "NIFTY BANK",
+      "change_pct": 0.64, "constituents_count": 12,
+      "advancers": 8, "decliners": 4,
+      "weight_pct": null, "weight_reason": "source_not_available" }
+  ]
+}
+```
+
+- `change_pct` = sector index return over `period` (percent).
+- `weight_pct` = index weight in Nifty 500. Free-float weights are not in the prototype data
+  sources; stays `null` with `source_not_available` until a licenced/official source is loaded.
+  **Frontend:** tile area must fall back to `constituents_count` while `weight_pct` is null.
+
+### 4.4 `GET /v1/market/sectors/{sector_id}`
+
+Sector view opened from a heatmap tile. Built only from data already loaded (index prices,
+membership, evidence).
+
+```json
+"data": {
+  "sector_id": "NIFTY_BANK", "name": "Nifty Bank", "index_symbol": "NIFTY BANK",
+  "as_of": "2026-12-28T10:00:00Z",
+  "index": { "level": 57210.4, "change_1d_pct": 0.64, "change_5d_pct": 1.2, "change_21d_pct": 0.9 },
+  "breadth": { "constituents_count": 12, "advancers": 8, "decliners": 4, "unchanged": 0 },
+  "top_contributors": [ { "symbol": "HDFCBANK", "name": "HDFC Bank", "change_1d_pct": 1.1,
+                          "weight_pct": null, "weight_reason": "source_not_available" } ],
+  "top_detractors": [ { "symbol": "AXISBANK", "name": "Axis Bank", "change_1d_pct": -0.8,
+                        "weight_pct": null, "weight_reason": "source_not_available" } ],
+  "evidence_summary": [ { "family": "technical", "pro_count": 5, "con_count": 3, "neutral_count": 2 } ],
+  "constituents": [
+    { "symbol": "HDFCBANK", "name": "HDFC Bank", "close": 1890.5, "change_1d_pct": 1.1,
+      "pro_count": 3, "con_count": 1, "neutral_count": 2 }
+  ]
+}
+```
+
+`top_contributors`/`top_detractors` are ranked by `change_1d_pct` while `weight_pct` is null
+(the contract does not call them "contribution" to index points until weights exist).
+
+### 4.5 `GET /v1/market/developments?limit=50&since=&family=news`
+
+Market-level Developments feed.
+
+```json
+"data": {
+  "status": "not_available_in_prototype",
+  "reason": "not_in_prototype",
+  "items": [],
+  "note": "Exchange announcement ingestion and sentiment run before public beta."
+}
+```
+
+Item shape when available (B):
+
+```json
+{
+  "item_id": "ev_...",
+  "published_at": "2026-12-28T09:15:00Z",
+  "event_type": "results",
+  "family": "news",
+  "direction": "neutral",
+  "direction_note": "model_score_below_threshold | no_sentiment_model_in_prototype",
+  "title": "Board approves Q2 results",
+  "publisher": "NSE announcement",
+  "url": "https://...",
+  "symbols": ["TCS"],
+  "factor_tag": "news_results",
+  "sentiment": null,
+  "sentiment_reason": "not_in_prototype"
+}
+```
+
+### 4.6 `GET /v1/market/evidence?family=&horizon=1|5|21`
+
+Market-level evidence items for the Market Overview evidence panel (answers Subframe request 1 and
+contract §12 q11). Same item shape as stock evidence (§5.6), with `factor_tag` for hover-highlight
+with Developments.
+
+```json
+"data": {
+  "horizon_sessions": 5,
+  "as_of": "2026-12-28T10:00:00Z",
+  "counts": [
+    { "family": "market", "pro_count": 4, "con_count": 2, "neutral_count": 1 }
+  ],
+  "items": [
+    {
+      "evidence_id": "ev_mkt_breadth_20261228",
+      "family": "market",
+      "factor_tag": "mkt_breadth",
+      "direction": "pro",
+      "title": "58% of Nifty 500 stocks above 50-day average",
+      "detail": "Breadth is positive on the prototype rule (above 50%).",
+      "value": 0.58, "unit": "ratio",
+      "as_of": "2026-12-28T10:00:00Z",
+      "computed_at": "2026-12-28T13:00:00Z",
+      "source": {
+        "name": "NSE bhavcopy (adjusted) + Nifty 500 membership (point-in-time)",
+        "url": "https://...",
+        "source_date": "2026-12-28",
+        "fetched_at": "2026-12-28T12:45:00Z",
+        "transformation": "close: adjusted_dividend_split_v1; 50-session SMA; universe = NIFTY500_PIT"
+      },
+      "expandable": { "provenance_note": "Rule and inputs available in evidence detail",
+                      "change_30d": null, "change_30d_reason": "not_in_prototype" }
+    }
+  ]
+}
+```
+
+Same rules as stock evidence: no `score`, no `weight`; direction is a rule result stated in
+`detail`. `counts` matches `evidence_summary` in `/v1/market/overview` (§4.1).
+
+---
+
+## 5. Stock endpoints
+
+### 5.1 `GET /v1/search?q=`
+
+Matches symbol, company name, and ISIN. Case-insensitive; prefix matches first.
+
+```json
+"data": { "query": "tcs", "results": [ { "symbol": "TCS", "name": "Tata Consultancy Services Ltd",
+  "isin": "INE467B01029", "sector_id": "NIFTY_IT" } ] }
+```
+
+Empty query → `results: []`; no error.
+
+### 5.2 `GET /v1/stocks/{symbol}/summary`
+
+```json
+"data": {
+  "symbol": "TCS", "isin": "INE467B01029", "name": "Tata Consultancy Services Ltd",
+  "sector": { "sector_id": "NIFTY_IT", "name": "Nifty IT" },
+  "as_of": "2026-12-28T10:00:00Z",
+  "price": {
+    "close": 4120.5, "change_1d_pct": 0.52, "change_5d_pct": 1.4, "change_21d_pct": 3.1,
+    "volume": 2130044, "delivery_pct": 0.41, "adjusted_basis": "price_adjusted"
+  },
+  "evidence_summary": [
+    { "family": "technical", "pro_count": 5, "con_count": 3, "neutral_count": 2 },
+    { "family": "fundamental", "pro_count": 4, "con_count": 1, "neutral_count": 1 },
+    { "family": "risk", "pro_count": 1, "con_count": 2, "neutral_count": 0 },
+    { "family": "market", "pro_count": 2, "con_count": 1, "neutral_count": 0 }
+  ],
+  "risk_conflict": { "active": false, "reasons": [] }
+}
+```
+
+All price changes are dividends/splits-adjusted. `risk_conflict.active` = strong bullish evidence
+AND risk in top decile (Stage 2 §11). Shown as a separate banner, never inside evidence counts.
+
+### 5.3 `GET /v1/stocks/{symbol}/prices?range=1m|3m|6m|1y|5y`
+
+Price chart series + overlays + event markers.
+
+```json
+"data": {
+  "symbol": "TCS", "range": "1y", "adjusted_basis": "price_adjusted",
+  "series": [
+    { "trade_date": "2025-12-01", "open": 3980.0, "high": 4022.0, "low": 3961.5,
+      "close": 4001.0, "volume": 1500221, "sma50": 3975.2, "sma200": 3890.4,
+      "bb_upper": 4110.2, "bb_lower": 3840.1 }
+  ],
+  "events": [
+    { "trade_date": "2026-01-12", "event_type": "results", "title": "Q3 results",
+      "source_url": "https://..." }
+  ]
+}
+```
+
+Warm-up lookback before `range` so overlays are valid from the first visible bar. Overlay values
+are computed by the backend from adjusted prices (not by the frontend) so charts and indicators
+agree. Event markers come from corporate actions and (at B) announcements.
+
+### 5.4 `GET /v1/stocks/{symbol}/technical`
+
+Values only, grouped by family. Not signals, not scores.
+
+```json
+"data": {
+  "symbol": "TCS", "as_of": "2026-12-28T10:00:00Z",
+  "families": {
+    "trend": [
+      { "key": "sma_50", "label": "SMA 50", "value": 4088.2, "unit": "INR", "window": 50,
+        "as_of": "2026-12-28T10:00:00Z", "source": "computed_from_nse_bhavcopy" }
+    ],
+    "momentum": [ { "key": "rsi_14", "value": 61.4, "unit": "index", "window": 14 } ],
+    "volatility": [ { "key": "atr_14", "value": 58.2, "unit": "INR", "window": 14 } ],
+    "volume": [ { "key": "volume_ratio_20", "value": 1.12, "unit": "ratio", "window": 20 } ],
+    "position": [ { "key": "dist_52w_high_pct", "value": -3.4, "unit": "pct", "window": 252 } ],
+    "relative": [ { "key": "excess_return_21d_pct", "value": 0.6, "unit": "pct",
+                    "benchmark": "NIFTY500", "window": 21 } ]
+  },
+  "levels": {
+    "support": [ { "price": 4020.0, "confirmed_on": "2026-11-18", "method": "swing_low_k3" } ],
+    "resistance": [ { "price": 4210.0, "confirmed_on": "2026-12-02", "method": "swing_high_k3" } ]
+  }
+}
+```
+
+`levels` may be `null` with a reason when history is short or swing confirmation is not yet
+complete. Indicator set follows Stage 2 §3.2 (VWAP not included).
+
+### 5.5 `GET /v1/stocks/{symbol}/fundamentals`
+
+Only for the pilot sample. Non-pilot symbols return `status: "not_in_pilot"`.
+
+```json
+"data": {
+  "symbol": "TCS", "status": "ok", "reason": null,
+  "basis": "consolidated",
+  "ratios": [
+    { "key": "roe", "label": "Return on equity", "value": 0.512, "unit": "ratio",
+      "period_end": "2026-03-31", "period_type": "FY", "announced_at": "2026-04-12T11:30:00Z",
+      "source": { "name": "FY26 annual report", "url": "https://...", "fetched_at": "..." },
+      "sector_percentile": 0.92, "sector_peer_count": 38,
+      "own_history_percentile": 0.78 }
+  ],
+  "facts": [
+    { "line_item": "revenue", "value": 255000000000, "unit": "INR",
+      "period_start": "2025-04-01", "period_end": "2026-03-31", "period_type": "FY",
+      "announced_at": "2026-04-12T11:30:00Z", "version": 1 }
+  ],
+  "f_score": { "value": 7, "max": 9, "signals": [ { "key": "roa_positive", "met": true } ] }
+}
+```
+
+Point-in-time rule: the response is "as known at `meta.as_of`" — the latest disclosure with
+`announced_at <= as_of`. `sector_percentile`/`own_history_percentile` are `null` with a reason
+when peer or history counts are too small. Sectors without a metric (e.g. ROCE for a bank) return
+`value: null, reason: "not_applicable_for_sector"`.
+
+### 5.6 `GET /v1/stocks/{symbol}/evidence?family=&direction=`
+
+Evidence ledger for the stock. All filters optional.
+
+```json
+"data": {
+  "symbol": "TCS", "as_of": "2026-12-28T10:00:00Z",
+  "counts": [
+    { "family": "technical", "pro_count": 5, "con_count": 3, "neutral_count": 2 }
+  ],
+  "items": [
+    {
+      "evidence_id": "ev_tech_rsi14_20261228_TCS",
+      "family": "technical",
+      "factor_tag": "tech_momentum",
+      "direction": "con",
+      "title": "RSI(14) = 72.4",
+      "detail": "Above its 70 convention. Momentum is extended by this measure.",
+      "value": 72.4, "unit": "index",
+      "as_of": "2026-12-28T10:00:00Z",
+      "computed_at": "2026-12-28T13:00:00Z",
+      "source": {
+        "name": "NSE bhavcopy (adjusted)",
+        "url": "https://...",
+        "source_date": "2026-12-28",
+        "fetched_at": "2026-12-28T12:45:00Z",
+        "transformation": "close: adjusted_dividend_split_v1; RSI window 14"
+      },
+      "expandable": {
+        "provenance_note": "Formula and inputs available in evidence detail",
+        "change_30d": null,
+        "change_30d_reason": "not_in_prototype"
+      }
+    }
+  ]
+}
+```
+
+Notes:
+- No `score`, no `weight`, no `impact` field exists. Bar length driven by a score is not supported.
+- `factor_tag` groups related items (used for hover-highlight between market evidence and developments).
+- `direction` for technical/fundamental items is a rule result with the rule stated in `detail`
+  (e.g. "RSI above 70 convention → con for momentum family"), not a model weight.
+- `change_30d` (count change per family over 30 sessions) is a possible later factual addition. It
+  is not in the prototype; the field exists to reserve the name.
+
+### 5.7 `GET /v1/stocks/{symbol}/bull-bear`
+
+Grouped evidence summary. No numeric score.
+
+```json
+"data": {
+  "symbol": "TCS", "as_of": "2026-12-28T10:00:00Z",
+  "label": "provisional",
+  "method_note": "Evidence summary only. Numeric weighting is not validated and is not shown.",
+  "score": null,
+  "score_reason": "not_validated",
+  "families": [
+    { "family": "technical", "pro_count": 5, "con_count": 3, "neutral_count": 2,
+      "items": [ { "evidence_id": "ev_...", "direction": "pro", "title": "..." } ] },
+    { "family": "fundamental", "pro_count": 4, "con_count": 1, "neutral_count": 1, "items": [] },
+    { "family": "risk", "pro_count": 1, "con_count": 2, "neutral_count": 0, "items": [] },
+    { "family": "market", "pro_count": 2, "con_count": 1, "neutral_count": 0, "items": [] }
+  ],
+  "invalidation": [
+    { "condition": "close_below_sma_200", "text": "A close below the 200-session average would remove the trend support.", "evidence_ids": ["ev_tech_sma200_..."] },
+    { "condition": "earnings_revision_negative", "text": "A negative earnings revision would weaken the fundamental support.", "evidence_ids": [] }
+  ],
+  "news_family": { "status": "not_available_in_prototype", "reason": "not_in_prototype" }
+}
+```
+
+`invalidation` items are generated from defined rules with data; items without data are marked
+`"evidence_ids": []` and shown as "watching" rather than as a computed claim.
+
+### 5.8 `GET /v1/stocks/{symbol}/forecast?horizons=5,21,63`
+
+One object per horizon. Default all three. Invalid horizon → 400.
+
+```json
+"data": {
+  "symbol": "TCS",
+  "as_of": "2026-12-28T10:00:00Z",
+  "cost_threshold_pct": 0.25,
+  "cost_threshold_note": "Round-trip verified charges 0.222% + assumed slippage, rounded.",
+  "forecasts": [
+    {
+      "horizon_days": 21,
+      "status": "ok",
+      "reason": null,
+      "probability": {
+        "p_positive_after_cost": 0.57,
+        "target": "P(forward adjusted return over 21 sessions > cost_threshold_pct)",
+        "calibrated": true,
+        "calibration_method": "platt_on_validation_window",
+        "base_rate_train": 0.54,
+        "model_id": "xgb_dir_21d@1.0.0",
+        "model_acceptance": "track_a_passed",
+        "as_of": "2026-12-28T10:00:00Z"
+      },
+      "interval": {
+        "low_pct": -6.2,
+        "high_pct": 8.4,
+        "coverage": 0.9,
+        "method": "split_conformal",
+        "calibration_n": 1240,
+        "basis": "forward_adjusted_return_pct"
+      },
+      "uncertainty": {
+        "band_width_pct": 14.6,
+        "label_rule": "band_width_pct / median_band_width_train",
+        "label": "wide",
+        "note": "Uncertainty is the 90% prediction-interval width. Not a probability."
+      },
+      "historical_reliability": {
+        "slice_id": "xgb_dir_21d@1.0.0|regime:weak_bull|horizon:21",
+        "regime": "weak_bull",
+        "n_predictions": 186,
+        "period_start": "2024-06-03",
+        "period_end": "2025-11-28",
+        "base_rate": 0.54,
+        "hit_rate": 0.58,
+        "brier": 0.241,
+        "reliability_curve_ref": "/v1/models/xgb_dir_21d@1.0.0/performance#horizon-21-regime-weak_bull"
+      }
+    },
+    { "horizon_days": 5, "status": "unavailable", "reason": "model_not_accepted" },
+    { "horizon_days": 63, "status": "unavailable", "reason": "insufficient_history" }
+  ]
+}
+```
+
+**Field definitions (Mismatch C):**
+
+| Field | Meaning | How computed | Can be absent? |
+|---|---|---|---|
+| `p_positive_after_cost` | Calibrated probability that the forward return over the horizon beats the round-trip cost threshold | Classifier output, calibrated on a validation window per fold | Yes: whole forecast `unavailable` with reason |
+| `interval` | 90% prediction interval for the forward return, in percent, with empirical coverage | Split conformal on the most recent calibration window | Yes: `interval: null` + reason |
+| `uncertainty` | Width of the interval; a label `narrow/typical/wide` from the training-window distribution of widths | `high_pct − low_pct`, divided by median training width | Same as `interval` |
+| `historical_reliability` | Out-of-sample record for this model + horizon + current regime: n, base rate, hit rate, Brier, link to the curve | Walk-forward test folds | Yes: `null` + `insufficient_history` when n < 100 |
+| ~~confidence~~ | Not returned as a number | — | — |
+
+Rules:
+- If Track A fails for that horizon, or the product has no accepted model for that horizon, or a
+  reliability slice has n < 100, the object is absent with a reason. The frontend shows the
+  defined empty state, not a placeholder value.
+- `p_positive_after_cost` is never displayed next to the label "confidence" or "accuracy".
+- `hit_rate` is the share of predictions where the predicted direction matched the outcome; shown
+  with `base_rate` and `n` together.
+
+### 5.9 `GET /v1/stocks/{symbol}/risk`
+
+```json
+"data": {
+  "symbol": "TCS", "as_of": "2026-12-28T10:00:00Z",
+  "volatility_annualised_pct": 18.4,
+  "vol_20d_annualised_pct": 15.1,
+  "max_drawdown": { "pct": -22.6, "peak_date": "2025-09-17", "trough_date": "2026-03-02", "window_years": 5 },
+  "var": { "level": 0.95, "horizon_days": 1, "method": "historical_simulation",
+           "lookback_days": 750, "value_pct": -2.3 },
+  "cvar": { "level": 0.95, "horizon_days": 1, "method": "historical_simulation",
+            "lookback_days": 750, "value_pct": -3.6 },
+  "sharpe": { "window_years": 3, "value": 0.82, "risk_free_note": "risk_free = 0 in prototype" },
+  "sortino": { "window_years": 3, "value": 1.14 },
+  "beta": { "benchmark": "NIFTY500", "window_years": 3, "value": 0.86 },
+  "conflict_flag": { "active": false, "reasons": [] },
+  "next_event": null,
+  "next_event_reason": "not_in_prototype"
+}
+```
+
+`var.value_pct` and `cvar.value_pct` are losses in percent (negative numbers). Risk-free rate is
+0 in the prototype (documented). Nulls with reason when history is too short.
+
+**Enums for the banner (answers Subframe requests 2 and 4):**
+- `conflict_flag.reasons` (list, empty when `active` is false): `volatility_top_decile`,
+  `cvar_top_decile`, `drawdown_top_decile`. `active` is true when strong bullish evidence and at
+  least one reason holds. The banner is separate from evidence counts.
+- `uncertainty.label` (§5.8): `narrow` | `typical` | `wide` (final set).
+- `next_event` (answers Subframe request 3): **not in the prototype.** The field exists as `null`
+  with `next_event_reason: "not_in_prototype"`. A point-in-time results calendar is not a
+  prototype data source. Remove "Next event" from the prototype design, or show the partial state.
+
+```json
+"conflict_flag": { "active": true, "reasons": ["volatility_top_decile"] },
+"next_event": null,
+"next_event_reason": "not_in_prototype"
+```
+
+### 5.10 `GET /v1/stocks/{symbol}/explain`
+
+```json
+"data": {
+  "symbol": "TCS", "as_of": "2026-12-28T10:00:00Z",
+  "model_id": "xgb_dir_21d@1.0.0",
+  "method": "tree_shap",
+  "baseline_note": "Explains the model output, not the market.",
+  "top_features": [
+    { "key": "excess_return_21d_pct", "label": "21-day return vs Nifty 500", "family": "market",
+      "value": 0.6, "contribution": 0.041 },
+    { "key": "rsi_14", "label": "RSI(14)", "family": "technical", "value": 72.4, "contribution": -0.022 }
+  ],
+  "family_contributions": [
+    { "family": "market", "contribution": 0.041 }, { "family": "technical", "contribution": -0.022 }
+  ],
+  "template_lines": [
+    { "text": "21-session excess return vs Nifty 500 is +0.6%, a positive contributor for this horizon.",
+      "evidence_ids": ["ev_mkt_relstrength_TCS_20261228"] }
+  ]
+}
+```
+
+`contribution` is on the model's log-odds scale (positive = pushes toward the positive class).
+`template_lines` come from fixed templates; no LLM. `null` + reason if no accepted model.
+
+---
+
+## 6. Model endpoints
+
+### 6.1 `GET /v1/models`
+
+```json
+"data": {
+  "models": [
+    { "model_id": "xgb_dir_21d@1.0.0", "family": "xgboost", "target": "direction_after_cost",
+      "horizon_days": 21, "status": "accepted", "trained_at": "2026-12-01T00:00:00Z",
+      "track_a": { "passed": true, "brier": 0.241, "log_loss": 0.681, "base_rate_brier": 0.248 },
+      "track_b": { "status": "no_economic_edge", "note": "Net of costs, not better than Nifty 500 buy-and-hold." }
+    }
+  ]
+}
+```
+
+`status`: `accepted` | `rejected` | `candidate`. `track_b.status`: `beats_benchmark` |
+`no_economic_edge` | `not_evaluated`. Track B never changes Track A acceptance.
+
+### 6.2 `GET /v1/models/{model_id}/performance`
+
+```json
+"data": {
+  "model_id": "xgb_dir_21d@1.0.0",
+  "universe": "NIFTY500_PIT", "data_snapshot_hash": "sha256:...",
+  "cost_assumption": { "verified_charges_pct": 0.222, "slippage_pct": 0.05, "total_round_trip_pct": 0.27 },
+  "folds": [ { "fold_id": 4, "train_start": "2018-01-01", "train_end": "2023-12-29",
+               "test_start": "2024-01-02", "test_end": "2024-12-31",
+               "purge_sessions": 21, "embargo_sessions": 21 } ],
+  "metrics": [
+    { "fold_id": 4, "horizon_days": 21, "slice": "all", "metric": "brier", "value": 0.241, "n": 12100 }
+  ],
+  "calibration_curve": { "bins": [ { "p_mean": 0.52, "observed": 0.50, "n": 1200 } ] },
+  "regime_slices": [ { "regime": "weak_bull", "n": 186, "base_rate": 0.54, "hit_rate": 0.58, "brier": 0.241 } ]
+}
+```
+
+---
+
+## 7. Client-side storage contract (no backend)
+
+Watchlist and preferences live in browser storage. No API calls.
+
+| Key | Value |
+|---|---|
+| `bvb.watchlist.v1` | JSON array of NSE symbols, order preserved: `["TCS","HDFCBANK","RELIANCE"]` |
+| `bvb.prefs.v1` | `{ "marketHorizon": "5D", "chartRange": "1Y", "overlays": { "sma50": true, "sma200": true, "bollinger": false, "volume": true } }` |
+
+Rules: unknown symbols are dropped and the user is told. Storage unavailable (private mode) →
+in-memory fallback with a one-line note. No personal data. No server sync.
+
+---
+
+## 8. States the contract supports
+
+| State | Source | UI behaviour |
+|---|---|---|
+| Loading | request in flight | Skeleton at final size (per design) |
+| Fresh | `meta.data_status = "fresh"` | Normal render with `as_of` |
+| Stale | `meta.data_status = "stale"` or `partial` | Stale banner + `sessions_missing` |
+| Field absent | `null` + `reason` | One-line state + retry link |
+| Not in prototype | `reason: "not_in_prototype"` | Defined empty state, no placeholder numbers |
+| Not in pilot | `reason: "not_in_pilot"` | Fundamentals panel shows pilot scope note |
+| Error | error envelope + HTTP code | Panel-level error with retry; never blank page |
+| Service not ready | 503 | Global banner; last data stays with timestamps |
+
+---
+
+## 9. Data quality gates behind the contract (backend)
+
+- No payload served when the required dataset has not passed validation for the day.
+- Adjustment factors validated per event before prices are marked `fresh`.
+- Every evidence item carries source + as-of + fetch time + transformation.
+- Point-in-time fundamentals only (latest disclosure with `announced_at <= as_of`).
+- Nifty 500 membership is point-in-time for history and backtests.
+
+---
+
+## 10. Prototype availability of each endpoint
+
+| Endpoint | Tier | Can be absent at P? |
+|---|---|---|
+| `/v1/health`, `/v1/status/data` | P | No |
+| `/v1/market/overview` | P | `regime.probabilities` may be null; `india_vix` null |
+| `/v1/market/benchmark/prices` | P | No |
+| `/v1/market/sectors`, `/v1/market/sectors/{sector_id}` | P | `weight_pct` null |
+| `/v1/market/evidence` | P | No (added in v0.2) |
+| `/v1/market/developments` | P (empty) / B (items) | Returns `not_available_in_prototype` |
+| `/v1/search` | P | `[]` for no match |
+| `/v1/stocks/{symbol}/summary`, `/prices`, `/technical` | P | Levels nullable |
+| `/v1/stocks/{symbol}/fundamentals` | P (pilot sample) | `not_in_pilot` elsewhere |
+| `/v1/stocks/{symbol}/evidence`, `/bull-bear` | P (no news family) | News family absent |
+| `/v1/stocks/{symbol}/forecast` | P | `unavailable` + reason if not accepted |
+| `/v1/stocks/{symbol}/risk` | P | Nulls if history short |
+| `/v1/stocks/{symbol}/explain` | P | Null if no accepted model |
+| `/v1/models`, `/v1/models/{id}/performance` | P | No |
+
+---
+
+## 11. Versioning
+
+- Base path `/v1`. Additive fields are allowed without a version bump only if optional and
+  documented here. Renaming or removing a field, or changing its meaning, needs `/v2`.
+- Every model has its own `model_id@version`; `meta.model_versions` lists what produced a payload.
+- This file is the source of truth. UI/UX docs that disagree with it are out of date until
+  both sides update this file together.
+
+---
+
+## 12. Questions for the UI/UX agent (to confirm before freeze)
+
+1. **Bull/Bear score:** confirm removal of the −100 to +100 score; the panel shows family counts
+   and items with the "provisional" label. (Mismatch A)
+2. **Evidence row:** confirm removal of score, bar length from score, and model-weight line.
+   Keep direction badge, reason, source, as-of. Is the 30-day change field needed later, or can it
+   be dropped completely? (Mismatch B)
+3. **Forecast blocks:** confirm the four blocks are Probability, Interval, Uncertainty, Historical
+   reliability (n, base rate, hit rate), with "confidence" wording removed. (Mismatch C)
+4. **Sectors:** confirm Sectors is a view opened from the Market Overview heatmap (no new
+   primary nav), using the two sector endpoints. Confirm tiles use `constituents_count` for area
+   while `weight_pct` is null. (Mismatch D)
+5. **Developments:** confirm the panel is wired to `/v1/market/developments` and shows its
+   defined empty state at prototype (no sentiment, no news items).
+6. **Horizon mapping:** confirm 1D = 1, 5D = 5, 1M = 21 sessions; selected horizon and overlay
+   state persist in `bvb.prefs.v1` (browser-local), not per user.
+7. **VIX tile:** confirm the India VIX tile uses the partial-state pattern while the source is
+   unverified (`null` + `source_not_available`).
+8. **Chart overlays:** confirm SMA/Bollinger values come from the API `series` (not computed in
+   the frontend), so charts and technical values agree.
+9. **Watchlist storage:** confirm `bvb.watchlist.v1` (array of symbols) with no server endpoint.
+10. **Search:** confirm `/v1/search` returns symbol, name, ISIN, sector and the UI opens Stock
+    Intelligence on Enter/click; `/` focus and keyboard behaviour stay as in the interaction spec.
+11. **Market evidence rows:** the Market Overview evidence panel uses `/v1/market/evidence`
+    (confirmed in v0.2, §4.6). Same item shape as stock evidence, with `factor_tag` for
+    hover-highlight with Developments.
+12. **Navigation names:** confirm the prototype primary nav is Overview, Stock Intelligence,
+    Watchlist (Sectors and Developments are views inside Overview; Risk Centre, Forecast Lab,
+    Backtesting and Model Observatory are not primary prototype screens — Model performance data
+    exists in the API for a small observatory view if the UI wants one).
+
+---
+
+## 13. Change log
+
+- v0.1 (2026-12-29): first proposal for agreement with UI/UX track. Encodes review decisions:
+  no Bull/Bear score, no evidence weight, four separate forecast fields, Sectors and Developments
+  as views, browser-local watchlist.
+- v0.2 (2026-12-29): added `/v1/market/evidence` (§4.6); `conflict_flag.reasons` enum;
+  `next_event` = null with `not_in_prototype`; confirmed `uncertainty.label` = narrow/typical/wide;
+  added §14 answers to Subframe's requests.
+
+---
+
+## 14. Answers to Subframe's requests (`docs/coordination/status-subframe.md`)
+
+1. **`/v1/market/evidence` (O8):** yes, it will exist. Added in v0.2 §4.6. Same item shape as stock
+   evidence with `factor_tag`; `counts` match `/v1/market/overview` `evidence_summary`.
+2. **`uncertainty.label` set:** `narrow` | `typical` | `wide`. Two values can be styled as neutral;
+   `wide` carries the caution tone. The label comes from `band_width_pct` divided by the median
+   band width in the training window (thresholds are stated in the response).
+3. **Upcoming-event field ("Next event"):** not in the prototype. `next_event` returns `null`
+   with `next_event_reason: "not_in_prototype"`. A point-in-time results calendar is not a
+   prototype data source. Please remove the field from the prototype screens or use the partial
+   state.
+4. **`risk_conflict` / `conflict_flag` reasons:** `volatility_top_decile`, `cvar_top_decile`,
+   `drawdown_top_decile`. `active` is true only with strong bullish evidence and at least one
+   reason. One banner line per reason; no need for separate copy for combinations.
+5. **O1–O10 recovery:** Subframe's proposal list in `decisions.md` was overwritten by a filename
+   case collision (see `INTEGRATION-ISSUES.md` I-11). It is reconstructed under "Open proposals"
+   in `decisions.md`. Subframe should correct O10 (text lost) and any wording.

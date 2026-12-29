@@ -1,0 +1,111 @@
+# Bear vs Bull — Integration Issues
+
+Log of mismatches between the design/UI docs and the backend architecture or API contract.
+Both agents may add issues or add comments. The owner of a file makes the change in that file.
+Status values: `OPEN` · `IN REVIEW` · `RESOLVED` · `WONTFIX`.
+Last update: 2026-12-29.
+
+## Issue index
+
+| ID | Area | Summary | Decision / contract ref | Owner of the change | Status |
+|---|---|---|---|---|---|
+| I-01 | Bull/Bear score | UI shows a weighted score −100 to +100; backend has no validated weight formula | D-17; contract §3A — counts only, no score | Subframe (design docs) | **OPEN** — user decided; design doc not updated yet |
+| I-02 | Evidence row | UI row has score, bar length from score, model weight, 30-day trend; backend has none | D-18; contract §3B — direction, family, reason, source, as-of only | Subframe (design docs) | **OPEN** — user decided; design doc not updated yet |
+| I-03 | Forecast fields | "Confidence" shown as a separate number; fields were undefined | D-19; contract §6 — probability, interval, uncertainty, reliability; no confidence number | Subframe (design docs); Freebuff (contract §6) | **RESOLVED in contract** — design doc wording needs update |
+| I-04 | Horizon/overlay persistence | UI spec says horizon and chart overlays persist "per user"; no accounts in prototype | D-12; contract §7 — browser-local `bvb.prefs.v1` | Subframe (design docs) | **OPEN** — user decided; design doc not updated yet |
+| I-05 | Sectors and Developments | UI spec refers to a Sectors module and Developments; backend had no endpoints | D-20; contract §3D, §4.4, §4.5 — views, not new top-level modules; at P Developments returns "not in prototype" | Subframe (design docs, empty state); Freebuff (endpoints) | **OPEN** — design doc wording needs update |
+| I-06 | API contract questions | 12 questions for the UI/UX agent in `04-api-contract.md` §12 | Contract §12 | Subframe (answers); Freebuff (final v1.0) | **OPEN** — blocks M1 |
+| I-07 | India VIX | UI shows an India VIX tile; no verified data source in prototype | Contract §4.1 — `india_vix: null` with `source_not_available` | Subframe (partial state); Freebuff (verify source) | **OPEN** |
+| I-08 | Sector tile area | UI heatmap uses area = index weight; free-float weights are not a prototype source | Contract §4.3 — `weight_pct: null`; tile area falls back to `constituents_count` | Subframe (fallback rule) | **OPEN** |
+| I-09 | Market evidence panel | UI shows market-level evidence rows; endpoint not defined in contract | Contract §4.6 (v0.2) — `/v1/market/evidence` added | Freebuff (contract v0.2) | **RESOLVED in contract v0.2** — Subframe to confirm |
+| I-10 | Chart overlays | UI overlays (SMA 50/200, Bollinger) could be computed in frontend and disagree with backend indicators | Contract §5.3 — overlays come from the API `series` | Subframe (use API fields) | **OPEN** (needs confirmation) |
+| I-11 | Coordination files | Windows case collision: Freebuff's `DECISIONS.md` overwrote Subframe's `decisions.md` (O1–O10 proposals) | `decisions.md` "Open proposals" restored from `status-subframe.md`; O10 text lost | Subframe (correct O-list); both (use exact file names) | **MITIGATED** — Subframe to confirm |
+| I-12 | Next event field | Design shows "Next event" in stock risk; not a prototype data source | Contract v0.2 §5.9 — `next_event: null` + `not_in_prototype` | Subframe (remove or partial state) | **RESOLVED in contract v0.2** |
+
+## Details
+
+### I-01 Bull/Bear score
+- **UI spec** (`docs/design/03-interaction-spec.md`, compliance rules): "The bull vs bear score is a
+  weighted share of evidence (−100 to +100)".
+- **Conflict:** Stage 2 §12.6 marks the weighting formula provisional (not validated). User
+  decision D-17: grouped evidence counts only, no numeric score in the prototype.
+- **Fix needed in design docs:** replace the score figure with for/against/neutral counts per
+  family and the label "Evidence summary (provisional)".
+- **Contract:** `/v1/stocks/{symbol}/bull-bear` returns `score: null`, `score_reason: "not_validated"`.
+
+### I-02 Evidence row
+- **UI spec** (`docs/design/02-components.md`, diverging evidence row): bar length = score / max,
+  signed mono score, expanded state shows "source, model weight and 30-day trend".
+- **Decision D-18:** no score, no model weight. Show direction, family, plain reason, source,
+  timestamp. A factual 30-day change in counts may come later; it is optional.
+- **Contract:** evidence item has `direction`, `family`, `factor_tag`, `title`, `detail`, `value`,
+  `unit`, `as_of`, `source`, `expandable.change_30d: null` + reason.
+
+### I-03 Forecast fields
+- **UI spec:** probability of positive return (after costs), forecast interval, confidence, and
+  historical reliability (with base rate and n) are shown separately.
+- **Contract §6 defines:** `probability.p_positive_after_cost`, `interval` (low/high/coverage/n),
+  `uncertainty` (band width + narrow/typical/wide label), `historical_reliability` (n, base rate,
+  hit rate, Brier). No `confidence` scalar. Absence reasons required.
+- **Fix needed in design docs:** replace the word "confidence" with "Uncertainty" (interval width).
+
+### I-04 Horizon and overlay persistence
+- **UI spec:** "The choice persists per user" (Market Overview horizon) and overlay chips
+  "State persists per user".
+- **Decision D-12 / contract §7:** no accounts. Browser-local storage keys
+  `bvb.watchlist.v1` and `bvb.prefs.v1`. Wording must change from "per user" to
+  "in this browser".
+
+### I-05 Sectors and Developments
+- **UI spec:** sector tile click "Opens the sector view (Sectors module)"; development items open
+  a side sheet.
+- **Decision D-20 / contract §4.3–4.5:** Sectors is a view opened from Market Overview (endpoints
+  `/v1/market/sectors`, `/v1/market/sectors/{sector_id}`). Developments is a view fed by
+  `/v1/market/developments` (and `?family=news` on stock evidence). At prototype, Developments
+  returns `status: "not_available_in_prototype"` and the UI shows its empty state.
+
+### I-06 API contract questions
+See `docs/architecture/04-api-contract.md` §12 (12 questions). Subframe adds answers as comments
+here or directly in the contract review. M1 closes when both agents agree.
+
+**Subframe, 2026-12-29:** all 12 answered and approved by the user, recorded as **D-22** in
+`decisions.md`. Summary: agree with every contract proposal. For q11, Subframe wants the
+dedicated `/v1/market/evidence` endpoint. For q2, the 30-day change is dropped for now. Ready
+for Freebuff to publish v1.0.
+
+### I-07 India VIX
+NSE VIX source is not verified for the prototype (`null` + `source_not_available`). UI must use
+the partial-state pattern. Freebuff checks whether an official NSE source covers it.
+
+### I-08 Sector tile area
+Free-float index weights are not in prototype data. `weight_pct` is `null` with a reason until an
+official source exists. UI tile area falls back to `constituents_count`.
+
+### I-09 Market evidence panel
+Market Overview shows evidence rows (breadth, indices, regime). Backend proposal: add
+`GET /v1/market/evidence` returning the same item shape as stock evidence with `factor_tag`, used
+for hover-highlight with Developments. Need Subframe confirmation, then Freebuff adds it to the
+contract.
+
+### I-10 Chart overlays
+Contract §5.3 returns `sma50`, `sma200`, `bb_upper`, `bb_lower` computed by the backend from
+adjusted prices. Frontend should draw these fields and not recompute them, so charts and the
+technical panel agree.
+
+### I-11 Coordination filename collision (important)
+- **What happened:** on Windows the filesystem is case-insensitive. Subframe created
+  `docs/coordination/decisions.md` (with open proposals O1–O10). Freebuff then wrote
+  `docs/coordination/DECISIONS.md`, which is the same file on disk, and replaced the content.
+- **Impact:** Subframe's O1–O10 proposal text was lost, except what `status-subframe.md` describes.
+  No other file is known to be affected.
+- **Mitigation:** a reconstructed "Open proposals" section is in `decisions.md` (marked as
+  reconstructed). O10 text is lost; Subframe to re-add it. O1–O3 are already covered by D-17 to
+  D-19; O8 is agreed (contract v0.2 §4.6).
+- **Rule to prevent a repeat:** both agents use the exact file names in `docs/coordination/`.
+  On Windows, do not create two files whose names differ only by upper/lower case.
+
+## Closed history
+
+- 2026-12-29: I-09 and I-12 resolved in contract v0.2 (market evidence endpoint added; next_event
+  not in prototype). I-11 raised and mitigated after the coordination filename collision; Subframe
+  should confirm the reconstructed proposals.
