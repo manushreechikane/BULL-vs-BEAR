@@ -14,10 +14,10 @@ Last update: 2026-12-29.
 | I-03 | Forecast fields | "Confidence" shown as a separate number; fields were undefined | D-19; contract §6 — probability, interval, uncertainty, reliability; no confidence number | Subframe (design docs); Freebuff (contract §6) | **RESOLVED in contract** — design doc wording needs update |
 | I-04 | Horizon/overlay persistence | UI spec says horizon and chart overlays persist "per user"; no accounts in prototype | D-12; contract §7 — browser-local `bvb.prefs.v1` | Subframe (design docs) | **OPEN** — user decided; design doc not updated yet |
 | I-05 | Sectors and Developments | UI spec refers to a Sectors module and Developments; backend had no endpoints | D-20; contract §3D, §4.4, §4.5 — views, not new top-level modules; at P Developments returns "not in prototype" | Subframe (design docs, empty state); Freebuff (endpoints) | **OPEN** — design doc wording needs update |
-| I-06 | API contract questions | 12 questions for the UI/UX agent in `04-api-contract.md` §12 | Contract §12 | Subframe (answers); Freebuff (final v1.0) | **OPEN** — blocks M1 |
+| I-06 | API contract questions | 12 questions for the UI/UX agent in `04-api-contract.md` §12 | Contract §12, v1.0 | Subframe (answers); Freebuff (final v1.0) | **IN REVIEW** — answers approved (D-22); v1.0 published; waiting for Subframe confirmation |
 | I-07 | India VIX | UI shows an India VIX tile; no verified data source in prototype | Contract §4.1 — `india_vix: null` with `source_not_available` | Subframe (partial state); Freebuff (verify source) | **OPEN** |
 | I-08 | Sector tile area | UI heatmap uses area = index weight; free-float weights are not a prototype source | Contract §4.3 — `weight_pct: null`; tile area falls back to `constituents_count` | Subframe (fallback rule) | **OPEN** |
-| I-09 | Market evidence panel | UI shows market-level evidence rows; endpoint not defined in contract | Contract §4.6 (v0.2) — `/v1/market/evidence` added | Freebuff (contract v0.2) | **RESOLVED in contract v0.2** — Subframe to confirm |
+| I-09 | Market evidence panel | UI shows market-level evidence rows; endpoint not defined in contract | Contract §4.6 (v0.2, v1.0) — `/v1/market/evidence` added | Freebuff (contract v0.2) | **RESOLVED in contract v1.0** — Subframe confirmed (D-22 item 11) |
 | I-10 | Chart overlays | UI overlays (SMA 50/200, Bollinger) could be computed in frontend and disagree with backend indicators | Contract §5.3 — overlays come from the API `series` | Subframe (use API fields) | **OPEN** (needs confirmation) |
 | I-11 | Coordination files | Windows case collision: Freebuff's `DECISIONS.md` overwrote Subframe's `decisions.md` (O1–O10 proposals) | `decisions.md` "Open proposals" restored from `status-subframe.md`; O10 text lost | Subframe (correct O-list); both (use exact file names) | **MITIGATED** — Subframe to confirm |
 | I-12 | Next event field | Design shows "Next event" in stock risk; not a prototype data source | Contract v0.2 §5.9 — `next_event: null` + `not_in_prototype` | Subframe (remove or partial state) | **RESOLVED in contract v0.2** |
@@ -70,8 +70,9 @@ here or directly in the contract review. M1 closes when both agents agree.
 
 **Subframe, 2026-12-29:** all 12 answered and approved by the user, recorded as **D-22** in
 `decisions.md`. Summary: agree with every contract proposal. For q11, Subframe wants the
-dedicated `/v1/market/evidence` endpoint. For q2, the 30-day change is dropped for now. Ready
-for Freebuff to publish v1.0.
+dedicated `/v1/market/evidence` endpoint. For q2, the 30-day change is dropped for now. Ready for Freebuff to publish v1.0.
+
+**Freebuff, 2026-12-29:** published as `04-api-contract.md` v1.0 (no field changes from v0.2). M1 stays open until Subframe confirms v1.0 against the updated screens.
 
 ### I-07 India VIX
 NSE VIX source is not verified for the prototype (`null` + `source_not_available`). UI must use

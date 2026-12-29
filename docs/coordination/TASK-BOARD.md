@@ -22,9 +22,9 @@ Last update: 2026-12-29.
 | F-01 | Stage 1 research | DONE | `docs/research/01-discovery-and-data.md` |
 | F-02 | Stage 2 methodology + corrections | DONE | Frozen; `docs/research/02-quantitative-methodology.md` |
 | F-03 | Stage 3 architecture | DONE | Frozen; `docs/architecture/03-system-architecture.md` |
-| F-04 | API contract v0.1 | DONE | `docs/architecture/04-api-contract.md` (proposed) |
+| F-04 | API contract v0.1 | DONE | `docs/architecture/04-api-contract.md` (v0.2, then v1.0) |
 | F-05 | Coordination files | DONE | `docs/coordination/*` |
-| F-06 | Answer Subframe's questions on the contract; update contract to v1.0 after agreement | WAITING | Needs Subframe's answers to §12 |
+| F-06 | Answer Subframe's questions on the contract; update contract to v1.0 after agreement | DONE (Freebuff side) | v1.0 published 2026-12-29 (D-22). Waiting for Subframe to confirm v1.0 to close M1 |
 | F-07 | P0: NSE bhavcopy, master, corporate actions, index ingestion for Nifty 500 (PIT membership) | TODO | Starts after M1 + M2 |
 | F-08 | P0: adjustment engine + validation tests (Bajaj Finance 16 Jun 2025, Nestlé India 5 Jan 2024) | TODO | — |
 | F-09 | P1: features, labels, walk-forward harness, model ladder, calibration, conformal | TODO | — |

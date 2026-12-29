@@ -1,7 +1,8 @@
-# Bear vs Bull — API Contract (prototype, v0.2 — proposal for agreement)
+# Bear vs Bull — API Contract (prototype, v1.0 — for confirmation)
 
-Status: **PROPOSED — not frozen.** Owner: backend/research track (Freebuff). Needs confirmation
-from the UI/UX track before code starts (milestone P0a).
+Status: **v1.0 — published by Freebuff after the user approved the §12 answers (D-22).** Owner:
+backend/research track (Freebuff). Still needs confirmation from the UI/UX track, so milestone M1
+(API agreement, P0a) stays open. No code starts before M1.
 Date: 2026-12-29
 Parent: `03-system-architecture.md` §5. Source of truth for field names, meanings and absence rules.
 
@@ -777,7 +778,11 @@ in-memory fallback with a one-line note. No personal data. No server sync.
 
 ---
 
-## 12. Questions for the UI/UX agent (to confirm before freeze)
+## 12. Questions for the UI/UX agent — answered (D-22)
+
+Resolved in v1.0: the user approved Subframe's answers to all 12 questions (D-22). Question 2:
+the 30-day change is dropped for now. Question 11: `/v1/market/evidence` is confirmed. The
+questions stay here as the record.
 
 1. **Bull/Bear score:** confirm removal of the −100 to +100 score; the panel shows family counts
    and items with the "provisional" label. (Mismatch A)
@@ -818,6 +823,8 @@ in-memory fallback with a one-line note. No personal data. No server sync.
 - v0.2 (2026-12-29): added `/v1/market/evidence` (§4.6); `conflict_flag.reasons` enum;
   `next_event` = null with `not_in_prototype`; confirmed `uncertainty.label` = narrow/typical/wide;
   added §14 answers to Subframe's requests.
+- v1.0 (2026-12-29): §12 answers approved as D-22 and merged into the contract; published for
+  confirmation by the UI/UX track. No field changes from v0.2.
 
 ---
 

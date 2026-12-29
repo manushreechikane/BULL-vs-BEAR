@@ -7,7 +7,7 @@ Approved decisions live in `DECISIONS.md` and are not changed by either agent.
 ## Current phase
 
 **Phase: Implementation preparation. No code yet.**
-Next milestone: **M1 — API contract agreed** (`docs/architecture/04-api-contract.md`, v0.1 proposed).
+Next milestone: **M1 — API contract agreed** (`docs/architecture/04-api-contract.md`, v1.0 published 2026-12-29; waiting for UI/UX confirmation).
 
 Frozen build order (from user decision, 2026-12-29):
 1. Freeze research + architecture — **done**
@@ -39,7 +39,7 @@ is approved.
 | Stage 1 research — discovery, data sources, SEBI | `docs/research/01-discovery-and-data.md` | Approved by user |
 | Stage 2 research — quantitative methodology | `docs/research/02-quantitative-methodology.md` | **Frozen** (corrections applied, 2026-12-29) |
 | Stage 3 — architecture, database, security, roadmap, cost | `docs/architecture/03-system-architecture.md` | **Frozen** (2026-12-29) |
-| API contract v0.1 (proposal) | `docs/architecture/04-api-contract.md` | **Proposed — waiting for Subframe confirmation** (§12, 12 questions) |
+| API contract | `docs/architecture/04-api-contract.md` | **v1.0 published (2026-12-29)** — §12 answers approved as D-22; waiting for Subframe confirmation to close M1 |
 | Coordination files | `docs/coordination/*` | Created 2026-12-29 |
 | Implementation (P0: ingestion, corporate-action validation) | `backend/`, `ml/` | **Not started** — starts after M1 and M2 |
 | Last update | — | 2026-12-29 |

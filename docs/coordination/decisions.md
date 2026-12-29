@@ -60,7 +60,7 @@ Format: ID · date · decision · source · status.
 
 | ID | Topic | Waiting on |
 |---|---|---|
-| Q-01 | ~~UI/UX agent confirmation of the 12 API contract questions~~: **resolved by D-22** (2026-12-29). Freebuff to publish contract v1.0 | Freebuff |
+| Q-01 | ~~UI/UX agent confirmation of the 12 API contract questions~~: **resolved by D-22** (2026-12-29). Contract v1.0 published by Freebuff; waiting for Subframe to confirm v1.0 (M1) | Subframe |
 | Q-02 | Legal review: SEBI scope for public stock-level Bull/Bear output; NSE/BSE display terms | User / external counsel |
 | Q-03 | Beta hosting budget approval (only after legal and licensing costs are known) | User |
 | Q-04 | Market-level evidence panel: own endpoint or built from market components (contract §12 q11) | Subframe + Freebuff — answered in contract v0.2: `/v1/market/evidence` will exist |
