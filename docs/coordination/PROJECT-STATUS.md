@@ -7,12 +7,12 @@ Approved decisions live in `DECISIONS.md` and are not changed by either agent.
 ## Current phase
 
 **Phase: Implementation preparation. No code yet.**
-Next milestone: **M1 — API contract agreed** (`docs/architecture/04-api-contract.md`, v1.0 published 2026-12-29; waiting for UI/UX confirmation).
+Next milestone: **M2 — Prototype design review** (`docs/coordination/TASK-BOARD.md` S-04, X-02). M1 is closed: API contract v1.0 confirmed by both tracks on 2026-12-29.
 
 Frozen build order (from user decision, 2026-12-29):
 1. Freeze research + architecture — **done**
-2. Agree the API contract — **in progress**
-3. Review the complete prototype design (every screen has a data source and empty/loading/stale states)
+2. Agree the API contract — **done** (v1.0 confirmed 2026-12-29)
+3. Review the complete prototype design (every screen has a data source and empty/loading/stale states) — **in progress**
 4. Begin implementation — data ingestion and corporate-action validation first, not the dashboard
 5. Integrate endpoints progressively
 
@@ -39,9 +39,10 @@ is approved.
 | Stage 1 research — discovery, data sources, SEBI | `docs/research/01-discovery-and-data.md` | Approved by user |
 | Stage 2 research — quantitative methodology | `docs/research/02-quantitative-methodology.md` | **Frozen** (corrections applied, 2026-12-29) |
 | Stage 3 — architecture, database, security, roadmap, cost | `docs/architecture/03-system-architecture.md` | **Frozen** (2026-12-29) |
-| API contract | `docs/architecture/04-api-contract.md` | **v1.0 published (2026-12-29)** — §12 answers approved as D-22; waiting for Subframe confirmation to close M1 |
+| API contract | `docs/architecture/04-api-contract.md` | **v1.0 confirmed (2026-12-29)** — §12 answers approved as D-22; Subframe confirmed against both screens; M1 closed |
 | Coordination files | `docs/coordination/*` | Created 2026-12-29 |
-| Implementation (P0: ingestion, corporate-action validation) | `backend/`, `ml/` | **Not started** — starts after M1 and M2 |
+| M2 input (backend side) | `docs/architecture/04-api-contract.md` | For each screen panel: state rules for loading, stale, missing fields, API failure, forecast unavailable |
+| Implementation (P0: ingestion, corporate-action validation) | `backend/`, `ml/` | **Not started** — starts after M2 and user approval |
 | Last update | — | 2026-12-29 |
 
 ## Subframe status (design and frontend)

@@ -5,24 +5,24 @@ Owns: `docs/design/`, design tokens, component specs, UI/UX screens, `frontend/`
 
 ## Done
 - Art-direction exploration, then the user-set visual direction (D-24).
-- Screens in Subframe (canvas "Bear vs Bull — Screens"), now aligned with API contract v0.1 and D-17..D-22:
+- Screens in Subframe (canvas "Bear vs Bull — Screens"), aligned with API contract **v1.0** and D-17..D-25:
   - **Market Overview:** rule-based regime label with its components (no probabilities), provisional market evidence counts and items, Nifty 500 trend, indices, NSE sector heatmap by constituent count, breadth, realised volatility (India VIX unavailable), watchlist with for/against counts, Developments empty state.
-  - **Stock Intelligence — TCS:** evidence summary (provisional counts), bull/bear case without weights, forecast (probability, interval, uncertainty, reliability; unavailable horizons), contract risk fields, technicals and levels, fundamentals percentiles plus F-score, corporate events (news unavailable), log-odds explainability, invalidation rules.
+  - **Stock Intelligence — TCS:** evidence summary (provisional counts), bull/bear case without weights, forecast (probability, interval, uncertainty, reliability; unavailable horizons), contract risk fields, technicals and levels, fundamentals percentiles plus F-score, past corporate events (news unavailable), log-odds explainability, invalidation rules.
   - Navigation: Overview, Stock Intelligence, Watchlist. Clickable links between the screens.
-- Design docs updated: `02-components.md` (evidence item, count bar, unavailable state), `03-interaction-spec.md` (browser persistence, data source per panel, compliance), `README.md`.
-- Answers to contract §12: approved by the user as D-22.
+- **Contract v1.0 confirmed (S-07, I-06).** Field-by-field check of both screens. Removed from the stock screen because no contract field exists: market cap, 52-week low/high (now "To 52-week high", `dist_52w_high_pct`), and the upcoming board-meeting event (`next_event` not in prototype). No contract changes requested.
+- Design docs: `README.md` (wording now counts, not scores; news unavailable; `.tsx` files are static references), `02-components.md`, `03-interaction-spec.md`.
+- `docs/design/source/` code matches the screens. PNGs are in `docs/design/screens/`.
+- Integration issues I-01..I-12: design side closed in the index.
 
 ## Next
-- S-06 (partial): `docs/design/source/pages/MarketOverview.tsx` and `StockIntelligenceTcs.tsx` re-exported 29 Dec and match the contract-aligned screens. Still open: screen PNGs in `docs/design/screens/` (need a manual download from Subframe).
-- Git: Subframe has no shell here and cannot commit or push. Design files are ready to commit on branch `design/ui-ux-deliverables` (no force push, no changes to `main`).
-- Wait for contract v1.0 from Freebuff, then check the screens against it once more (M1).
-- M2 design review: loading and stale states per panel (spec defined; not yet drawn as screens).
+- Replace `02-stock-intelligence-tcs-desktop.png` and `-mobile.png` with the 29 Dec re-export (stock header changed after the PNGs were saved).
+- Commit on `design/ui-ux-deliverables` (Freebuff commits for Subframe; Subframe has no shell here). No force push, no changes to `main`.
+- S-04 / M2 design review: loading and stale states per panel (spec defined; not yet drawn as screens).
 
 ## Requests to Freebuff
-1. Add `/v1/market/evidence` to the contract (D-22 item 11; Q-04).
-2. Confirm the final `uncertainty.label` set (`narrow` / `typical` / `wide`).
-3. List the possible `risk_conflict.reason` values so banner copy can be written for each.
-4. `market/overview` example shows `breadth.unchanged: 17`. The design uses 312 / 17 / 171, matching it.
+- Commit Subframe's changed files listed in the hand-off message on `design/ui-ux-deliverables`.
+- Close M1 in Freebuff's rows (F-06, PROJECT-STATUS) now that v1.0 is confirmed.
+- Earlier requests (market evidence endpoint, `uncertainty.label` set, conflict reasons) are answered in contract v0.2/v1.0 §14.
 
 ## Not touched
-`docs/research/`, `docs/architecture/`, `backend/`, `ml/`, `data/`, `tests/`, `.freebuff/`.
+`docs/research/`, `docs/architecture/`, `backend/`, `ml/`, `data/`, `tests/`, `.freebuff/`, `PROJECT-STATUS.md`, Freebuff's task rows.

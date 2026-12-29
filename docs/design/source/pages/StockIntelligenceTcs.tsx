@@ -397,18 +397,9 @@ function StockIntelligenceTcs() {
               <CountBar f={12} n={3} a={7} className="h-1.5 w-44 flex-none" />
             </div>
             <div className="flex min-w-[0px] grow shrink-0 basis-0 flex-wrap items-start border-l border-solid border-rule pl-6 gap-x-6 gap-y-3 mobile:min-w-0 mobile:flex-none mobile:gap-4 mobile:px-0 mobile:py-0 mobile:basis-auto mobile:border-l-0">
-              <HeaderStat label="Market cap" value="₹14.9 L cr" />
-              <div className="flex w-44 flex-none flex-col items-start gap-1">
-                <Caption>52-week range</Caption>
-                <div className="flex h-1 w-full flex-none items-center bg-rule-strong">
-                  <div className="flex h-1 items-start bg-subtext-color w-[66%] flex-none" />
-                  <div className="flex h-3 w-0.5 flex-none items-start bg-default-font" />
-                </div>
-                <div className="flex w-full items-center">
-                  <Caption className="grow shrink-0 basis-0">3,560</Caption>
-                  <Caption>4,410</Caption>
-                </div>
-              </div>
+              {/* Contract v1.0: technical.position dist_52w_high_pct, summary.price.delivery_pct,
+                  fundamentals P/E, risk.beta. Market cap and 52-week low/high are not contract fields. */}
+              <HeaderStat label="To 52-week high" value="−3.4%" />
               <HeaderStat label="Delivery" value="41%" />
               <HeaderStat label="P/E" value="31.4" />
               <HeaderStat label="Beta vs Nifty 500" value="0.86" />
@@ -658,7 +649,7 @@ function StockIntelligenceTcs() {
 
             <section className={SECTION_SIDE}>
               <PanelHeader title="Corporate events" meta="From NSE corporate actions" />
-              <EventRow date="12 Jan 27" title="Q3 results (board meeting)" kind="Results" />
+              {/* Past corporate actions only (prices.events). Upcoming events: next_event is not_in_prototype. */}
               <EventRow date="16 Oct 26" title="Interim dividend ex-date" kind="Dividend" />
               <EventRow date="9 Oct 26" title="Q2 FY27 results" kind="Results" />
               <div className="flex w-full items-start px-4 py-4">

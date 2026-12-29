@@ -4,8 +4,10 @@ Owner: UI/UX track. This folder covers design only. Research lives in `docs/rese
 
 ## Where the designs live
 The editable source is the Subframe project "bear vs bull", canvas **Bear vs Bull — Screens**:
-- **Market Overview**: market regime, bull vs bear evidence, Nifty trend, indices, sectors, breadth, India VIX, watchlist, developments.
-- **Stock Intelligence — TCS**: price chart, evidence score, bull case vs bear case, forecast horizons, risk, technicals, fundamentals, news sentiment, explainability.
+- **Market Overview**: rule-based market regime label, market evidence (provisional counts, no score), Nifty 500 trend, indices, NSE sector heatmap, breadth, volatility (India VIX shown as unavailable), watchlist, Developments (empty state in the prototype).
+- **Stock Intelligence — TCS**: price chart, evidence summary (provisional counts by family, no score), bull case vs bear case, forecast horizons (probability, interval, uncertainty and historical reliability kept separate), risk, technicals, fundamentals, corporate events, explainability. News and sentiment show an unavailable state in the prototype.
+
+Both screens map every figure to a field in API contract v1.0 (`docs/architecture/04-api-contract.md`, owned by the backend track). Fields the contract doesn't provide are not shown.
 
 The canvas "Market Overview — Directions" holds the three early art-direction explorations. The final look evolved from direction 1.
 
@@ -33,9 +35,10 @@ Subframe exports React + Tailwind. There is no native Figma file.
 | `source/utils.ts` | `twClassNames` helper used by the components |
 | `screens/` | PNG exports of both screens (desktop 1440, mobile 375) |
 
-Pages import components from `@/ui/components/...`. Point that alias at `source/components` (or move the files) when wiring them into `frontend/`. The code is a design reference: static sample data, no state or data fetching.
+**The `.tsx` files are static design references, not working screens.** They hold hard-coded sample data, with no state, data fetching, routing or tests, and they have not been built or run. Pages import components from `@/ui/components/...`; point that alias at `source/components` (or move the files) before using them. Frontend implementation starts only after explicit approval.
 
 ## Open items
 - Collapsed sidebar rail for 768–1100px.
 - Sector, Risk centre and Model observatory screens.
-- Legal review of stock-level score wording (research §1.3) before any public release.
+- Legal review of evidence and forecast wording (research §1.3) before any public release.
+- Market cap and 52-week low/high were removed from the stock header because contract v1.0 has no such fields. They can come back if the backend track adds them.

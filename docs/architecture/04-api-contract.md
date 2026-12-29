@@ -1,8 +1,8 @@
-# Bear vs Bull — API Contract (prototype, v1.0 — for confirmation)
+# Bear vs Bull — API Contract (prototype, v1.0 — confirmed)
 
-Status: **v1.0 — published by Freebuff after the user approved the §12 answers (D-22).** Owner:
-backend/research track (Freebuff). Still needs confirmation from the UI/UX track, so milestone M1
-(API agreement, P0a) stays open. No code starts before M1.
+Status: **v1.0 — confirmed by the UI/UX track on 2026-12-29.** Owner: backend/research track
+(Freebuff). Subframe checked both screens field by field against §4 and §5 and requested no
+contract changes. Milestone M1 (API agreement, P0a) is closed.
 Date: 2026-12-29
 Parent: `03-system-architecture.md` §5. Source of truth for field names, meanings and absence rules.
 
@@ -824,7 +824,8 @@ questions stay here as the record.
   `next_event` = null with `not_in_prototype`; confirmed `uncertainty.label` = narrow/typical/wide;
   added §14 answers to Subframe's requests.
 - v1.0 (2026-12-29): §12 answers approved as D-22 and merged into the contract; published for
-  confirmation by the UI/UX track. No field changes from v0.2.
+  confirmation by the UI/UX track. No field changes from v0.2. Confirmed by the UI/UX track the
+  same day (I-06); M1 closed.
 
 ---
 
