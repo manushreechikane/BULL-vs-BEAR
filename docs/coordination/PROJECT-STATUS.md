@@ -39,9 +39,9 @@ is approved.
 | Stage 1 research — discovery, data sources, SEBI | `docs/research/01-discovery-and-data.md` | Approved by user |
 | Stage 2 research — quantitative methodology | `docs/research/02-quantitative-methodology.md` | **Frozen** (corrections applied, 2026-12-29) |
 | Stage 3 — architecture, database, security, roadmap, cost | `docs/architecture/03-system-architecture.md` | **Frozen** (2026-12-29) |
-| API contract | `docs/architecture/04-api-contract.md` | **v1.1 for M2 (2026-12-29)** — v1.0 confirmed closed M1; v1.1 adds state, freshness, absence, error and forecast rules (additive) |
+| API contract | `docs/architecture/04-api-contract.md` | **v1.2 for M2 (2026-12-29)** — v1.0 confirmed closed M1; v1.1 added state, freshness, absence, error and forecast rules; v1.2 applies D-26 (no-trade sessions), D-27 (409 is an error, not a `data_status`), D-28 (fundamentals disclosure freshness) |
 | Coordination files | `docs/coordination/*` | Created 2026-12-29 |
-| M2 review (backend side) | `docs/architecture/05-m2-state-review.md` | **Done (2026-12-29)** — staleness, stale vs partial, null reasons, API errors and retries, forecast unavailable; contract v1.1 published for M2 confirmation |
+| M2 review (backend side) | `docs/architecture/05-m2-state-review.md` | **Done (2026-12-29)** — staleness, stale vs partial, null reasons, API errors and retries, forecast unavailable; revised for D-26, D-27, D-28; contract v1.2 published for M2 confirmation |
 | Implementation (P0: ingestion, corporate-action validation) | `backend/`, `ml/` | **Not started** — starts after M2 and user approval |
 | Last update | — | 2026-12-29 |
 

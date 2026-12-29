@@ -1,9 +1,10 @@
-# Bear vs Bull — API Contract (prototype, v1.1 — for M2 confirmation)
+# Bear vs Bull — API Contract (prototype, v1.2 — for M2 confirmation)
 
-Status: **v1.1 — published for M2 (states, freshness, absence, errors).** v1.0 was confirmed by
-the UI/UX track on 2026-12-29 and closed milestone M1 (API agreement, P0a). v1.1 is additive only:
-no field is renamed, removed or changes meaning. Owner: backend/research track (Freebuff). See
-`05-m2-state-review.md` for the reasoning behind the v1.1 changes.
+Status: **v1.2 — published for M2 (states, freshness, absence, errors).** v1.0 was confirmed by
+the UI/UX track on 2026-12-29 and closed milestone M1 (API agreement, P0a). v1.1 added the M2
+state rules; v1.2 resolves three user review findings (no-trade sessions, 409 vs `data_status`,
+fundamentals freshness) recorded as D-26, D-27 and D-28. Owner: backend/research track (Freebuff).
+See `05-m2-state-review.md` for the reasoning.
 Date: 2026-12-29
 Parent: `03-system-architecture.md` §5. Source of truth for field names, meanings and absence rules.
 
@@ -34,6 +35,7 @@ when the field can be absent.
   "meta": {
     "as_of": "2026-12-28T10:00:00Z",
     "generated_at": "2026-12-28T13:05:00Z",
+    "freshness_basis": "session",
     "expected_session": "2026-12-28",
     "loaded_session": "2026-12-28",
     "data_status": "fresh",
@@ -53,11 +55,13 @@ when the field can be absent.
 |---|---|
 | `as_of` | Market data time the payload reflects (ISO 8601, UTC). For EOD data: the close of the last loaded session |
 | `generated_at` | When the response was built |
-| `expected_session` | Latest trading session whose ingestion deadline (19:30 IST) has passed at `generated_at` (see §2.7) |
-| `loaded_session` | Latest validated session behind this payload: the oldest latest-validated session among the datasets this endpoint requires. For stock endpoints, the latest session on which the symbol traded and passed validation |
-| `data_status` | `fresh` = `loaded_session` = `expected_session` and all required datasets passed validation. `stale` = a required dataset has no validated session for `expected_session` (`sessions_missing` ≥ 1); data shown is from `loaded_session`. `partial` = `loaded_session` = `expected_session`, but some optional dataset or field is missing for that session. `unavailable` = payload cannot be built (HTTP 409) |
-| `stale_reason` | `null` unless `data_status` = `stale`: `ingestion_pending`, `ingestion_failed`, `validation_failed`, `source_unavailable`, `calendar_unavailable` |
-| `sessions_missing` | Number of trading sessions after `loaded_session` up to and including `expected_session` (0 when fresh) |
+| `freshness_basis` | `session` (default: all endpoints except fundamentals) or `disclosure` (`/v1/stocks/{symbol}/fundamentals`, §2.8) |
+| `expected_session` | Session basis: latest trading session whose ingestion deadline (19:30 IST) has passed at `generated_at` (see §2.7). Disclosure basis: `null` |
+| `loaded_session` | Session basis: latest validated **market** session behind this payload — the oldest latest-validated session among the market datasets this endpoint requires. It is never per symbol; a symbol that did not trade on that session does not change it. Disclosure basis: `null` |
+| `data_status` | `fresh` = `loaded_session` = `expected_session` and all required datasets passed validation (or, on disclosure basis, the fundamentals check is current, §2.8). `stale` = a required dataset has no validated session for `expected_session` (`sessions_missing` ≥ 1), or a newer filing is not loaded / the weekly check is overdue on disclosure basis. `partial` = current, but some optional dataset or field is missing. **There is no `unavailable` value:** a dataset that was never loaded is HTTP 409 `data_unavailable`, an error response with no `meta` and no `data` (D-27; §2.5) |
+| `stale_reason` | `null` unless `data_status` = `stale`: `ingestion_pending`, `ingestion_failed`, `validation_failed`, `source_unavailable`, `calendar_unavailable`, `disclosure_missing` (disclosure basis only) |
+| `sessions_missing` | Session basis: number of trading sessions after `loaded_session` up to and including `expected_session` (0 when fresh). Disclosure basis: `0` |
+| `disclosure` | Present only when `freshness_basis` = `disclosure`; absent on session basis. Latest loaded announcement, latest period, last refresh and expected refresh date (§2.8) |
 | `sources` | Datasets used for this payload, with date and source URL |
 | `model_versions` | Model IDs that produced any number in the payload (empty if none) |
 | `disclaimer` | Fixed string, same on every response |
@@ -87,8 +91,10 @@ fresh one.
 | `family` | `technical`, `fundamental`, `risk`, `market`, `news` (`news` is absent at prototype) |
 | `regime_label` | `strong_bull`, `weak_bull`, `sideways`, `weak_bear`, `strong_bear`, `high_volatility`, `low_volatility`, `uncertain` |
 | `regime_model_class` | `risk_on`, `choppy`, `risk_off` |
-| `data_status` | `fresh`, `stale`, `partial`, `unavailable` (definitions in §2.1) |
-| `stale_reason` | `ingestion_pending`, `ingestion_failed`, `validation_failed`, `source_unavailable`, `calendar_unavailable` |
+| `freshness_basis` | `session`, `disclosure` |
+| `data_status` | `fresh`, `stale`, `partial` (definitions in §2.1). No `unavailable` value: dataset not loaded = HTTP 409 (D-27) |
+| `stale_reason` | `ingestion_pending`, `ingestion_failed`, `validation_failed`, `source_unavailable`, `calendar_unavailable`, `disclosure_missing` |
+| `trade_status` | `traded`, `no_trade` (D-26; §2.7) |
 | `forecast_status` | `ok`, `unavailable` |
 | `absence_reason` | `insufficient_history`, `model_not_accepted`, `not_in_prototype`, `not_in_pilot`, `data_missing`, `stale_data`, `source_not_available`, `not_validated`, `not_applicable_for_sector` |
 | `event_type` | `results`, `dividend`, `split`, `bonus`, `board_meeting`, `order_win`, `capex`, `management_change`, `regulatory_action`, `rating_action`, `buyback`, `fund_raise`, `legal`, `other` |
@@ -128,7 +134,7 @@ An error response carries no `data`. One failed request never blanks the page.
 |---|---|---|---|---|---|
 | 400 | `bad_request` | Bad parameter (e.g. unknown `range`, horizon not in {5,21,63}) | Panel (client bug) | `false` | One-line panel error; no auto retry; fix the request |
 | 404 | `symbol_not_found` | Symbol not in the prototype universe | Stock page | `false` | "Symbol is not in the Nifty 500 prototype universe"; search and navigation stay usable |
-| 409 | `data_unavailable` | Dataset needed for this endpoint has not been loaded (data_status `unavailable`) | Panel | `false` until the dataset is ready | "Data for this panel is not ready yet" + manual retry link; `/v1/status/data` shows readiness |
+| 409 | `data_unavailable` | Dataset needed for this endpoint has never been loaded or validated. This is an **error response only**: no `data` envelope, no `meta`, no `data_status` value (D-27) | Panel | `false` until the dataset is ready | "Data for this panel is not ready yet" + manual retry link; `/v1/status/data` shows readiness |
 | 500 | `internal_error` | Unexpected failure (logged) | Panel | `true` | Panel error + retry link. One automatic retry after 2 s, then manual only |
 | 503 | `service_not_ready` | Daily job running or database not ready; sends `Retry-After` (seconds, default 60) | Global | `true` | Global banner. Follow `Retry-After`. Last successful data stays visible with its original timestamps, marked "last updated". Stop after 3 attempts, then manual reload |
 
@@ -145,26 +151,79 @@ and shown with its own `as_of`; it is never re-timestamped as fresh.
 - No "confidence" scalar exists. Uncertainty is the forecast interval (see §6).
 - Every number in `template_lines` cites `evidence_ids`.
 
-### 2.7 Freshness and staleness (v1.1)
+### 2.7 Freshness and staleness — session basis (v1.2)
 
 Full rules and examples: `05-m2-state-review.md` §1–§2. Summary:
 
+- `meta.freshness_basis = "session"` for every endpoint except fundamentals (§2.8).
 - Session logic uses the Asia/Kolkata (IST) calendar. `ref.trading_calendar` (NSE holiday master)
   marks each date as trading or non-trading. Weekends are non-trading. The calendar must cover
   today and at least the next 30 days. Codes never guess holidays.
 - Times on a trading day D: close 15:30 IST; daily job starts 18:30 IST; **ingestion deadline
   19:30 IST**.
 - `expected_session` at `generated_at` T = latest trading day D with D 19:30 IST ≤ T.
-- `loaded_session` = oldest latest-validated session among the datasets the endpoint requires.
-  For a stock endpoint, the latest session on which the symbol traded and passed validation.
-  A symbol that did not trade on `expected_session` is not stale; `summary.price.last_traded_session`
-  gives its last traded date.
+- `loaded_session` = oldest latest-validated **market** session among the datasets the endpoint
+  requires (NSE bhavcopy, index files, corporate actions). It is never per symbol.
+- **No-trade or suspended sessions (D-26):** a symbol can be in the Nifty 500 master and have no
+  trade row in the bhavcopy for `loaded_session` (suspended, not traded, or not yet listed).
+  This does **not** make the payload stale. The market datasets are current, so
+  `data_status` stays `fresh`. The symbol's own state is in `summary.price`:
+  `trade_status: "traded"` if the symbol traded on `loaded_session`, or `"no_trade"` with
+  `last_traded_session` set to its last traded session (older than `loaded_session`).
+  Price-derived panels (technical, evidence, forecast, risk, prices) use traded sessions only;
+  their items carry the last traded date in `as_of` / `source_date`. A no-trade session is never
+  stored as zero price or zero volume, and no synthetic row is created. If the symbol has no
+  validated price row at all: `trade_status: "no_trade"`, `last_traded_session: null`, price
+  scalars null with `price_reason: "data_missing"`, and `data_status: "partial"`.
+  A long suspension is shown as "last traded <date>", not as stale market data.
 - `stale` means the payload is from an older session (banner). `partial` means current session,
   some fields or one optional dataset missing (inline field states, no banner). Never one state
   for both.
+- `stale_reason` values on session basis: `ingestion_pending`, `ingestion_failed`,
+  `validation_failed`, `source_unavailable`, `calendar_unavailable`.
 - A late-declared exchange holiday is fixed in the calendar; until then the status stays `stale`
   with `stale_reason: source_unavailable`.
 - `/v1/status/data` gives the same per-dataset view and drives the global data-status line.
+
+### 2.8 Freshness — disclosure basis for fundamentals (v1.2, D-28)
+
+`/v1/stocks/{symbol}/fundamentals` is driven by company filings, not by trading sessions. Daily
+market freshness must not mark unchanged quarterly figures as stale.
+
+- `meta.freshness_basis = "disclosure"`; `expected_session` and `loaded_session` are `null`;
+  `sessions_missing` is `0`. The market cut is still `meta.as_of`: a disclosure is visible only
+  if `announced_at <= as_of`.
+- `meta.disclosure` is present:
+
+```json
+"disclosure": {
+  "latest_announcement_loaded": "2026-10-17T11:40:00Z",
+  "latest_period_loaded": "2026-09-30",
+  "last_refreshed_at": "2026-12-26T02:10:00Z",
+  "expected_refresh_by": "2027-01-02T00:00:00Z",
+  "unloaded_filings": 0
+}
+```
+
+- Quarterly figures do not age per session. A figure announced in October stays valid until a
+  newer filing exists. There is no `sessions_missing` for fundamentals.
+- `fresh`: `unloaded_filings` = 0 and `generated_at` ≤ `expected_refresh_by`. The fundamentals
+  store is refreshed weekly (architecture §3); `expected_refresh_by` = `last_refreshed_at` +
+  7 calendar days.
+- `stale`: `unloaded_filings` > 0 → `stale_reason: "disclosure_missing"` (a filing that should
+  be visible is not loaded). Or the weekly check is overdue (`generated_at` >
+  `expected_refresh_by`) → `ingestion_pending` (check not run yet), `ingestion_failed` (last
+  check failed), `source_unavailable` (filings source unreachable).
+- `partial`: snapshot is current, but a ratio or the F-score that should exist for this company
+  is missing or failed validation. A ratio that is `not_applicable_for_sector` (e.g. ROCE for a
+  bank) is a permanent absence and does **not** make the payload `partial`.
+- A pilot symbol with no loaded snapshot at all: HTTP 200, `data.status: "unavailable"`,
+  `reason: "data_missing"` (not 409). `not_in_pilot` for a symbol outside the pilot sample.
+  HTTP 409 `data_unavailable` only when the whole fundamentals dataset has never been loaded.
+- UI: a stale fundamentals panel uses the same panel-level banner pattern, worded for filings
+  ("Newer filing not yet loaded" or "Fundamentals check overdue · last checked <date>").
+  Unchanged quarterly figures with a current check show no banner, whatever the trading date.
+  A `partial` fundamentals payload follows the partial rule (inline field states, no banner).
 
 ---
 
@@ -406,7 +465,8 @@ Empty query → `results: []`; no error.
   "price": {
     "close": 4120.5, "change_1d_pct": 0.52, "change_5d_pct": 1.4, "change_21d_pct": 3.1,
     "volume": 2130044, "delivery_pct": 0.41, "delivery_pct_reason": null,
-    "last_traded_session": "2026-12-28", "adjusted_basis": "price_adjusted"
+    "trade_status": "traded", "last_traded_session": "2026-12-28",
+    "price_reason": null, "adjusted_basis": "price_adjusted"
   },
   "evidence_summary": [
     { "family": "technical", "pro_count": 5, "con_count": 3, "neutral_count": 2 },
@@ -422,8 +482,15 @@ All price changes are dividends/splits-adjusted. `risk_conflict.active` = strong
 AND risk in top decile (Stage 2 §11). Shown as a separate banner, never inside evidence counts.
 `delivery_pct` is `null` with `delivery_pct_reason: "data_missing"` when the delivery file is
 missing for `loaded_session`. `sector` is `null` with `sector_reason: "source_not_available"` only
-if the master has no sector mapping. `last_traded_session` is never null: for a suspended symbol it
-is older than `loaded_session` and the symbol is not marked stale.
+if the master has no sector mapping.
+
+**No-trade sessions (D-26):** `trade_status` is `traded` when `last_traded_session` =
+`meta.loaded_session`, and `no_trade` when the symbol did not trade on `loaded_session` (suspended,
+not traded, not yet listed). The payload stays `fresh` because the market datasets are current.
+For a suspended symbol, `price` values are its last traded session (not zero), `last_traded_session`
+is older than `meta.loaded_session`, and `price.as_of` = close of `last_traded_session`. A symbol
+with no validated price row at all returns `trade_status: "no_trade"`, `last_traded_session: null`,
+price scalars `null`, `price_reason: "data_missing"`, and `meta.data_status: "partial"`.
 
 ### 5.3 `GET /v1/stocks/{symbol}/prices?range=1m|3m|6m|1y|5y`
 
@@ -446,7 +513,9 @@ Price chart series + overlays + event markers.
 
 Warm-up lookback before `range` so overlays are valid from the first visible bar. Overlay values
 are computed by the backend from adjusted prices (not by the frontend) so charts and indicators
-agree. Event markers come from corporate actions and (at B) announcements.
+agree. Event markers come from corporate actions and (at B) announcements. A no-trade session has
+no row in `series`: the chart shows the last traded session (`summary.price.last_traded_session`),
+never a zero-volume or filled row (D-26).
 
 ### 5.4 `GET /v1/stocks/{symbol}/technical`
 
@@ -503,9 +572,26 @@ Only for the pilot sample. Non-pilot symbols return `status: "not_in_pilot"`.
 }
 ```
 
+**Freshness (D-28, §2.8):** this endpoint uses `meta.freshness_basis: "disclosure"` and the
+`meta.disclosure` object. Quarterly figures are not stale because trading sessions moved on; they
+are stale only when a newer filing is not loaded (`disclosure_missing`) or the weekly check is
+overdue. Example meta for this endpoint:
+
+```json
+"meta": {
+  "as_of": "2026-12-28T10:00:00Z", "generated_at": "2026-12-28T13:05:00Z",
+  "freshness_basis": "disclosure", "expected_session": null, "loaded_session": null,
+  "data_status": "fresh", "stale_reason": null, "sessions_missing": 0,
+  "disclosure": { "latest_announcement_loaded": "2026-10-17T11:40:00Z",
+    "latest_period_loaded": "2026-09-30", "last_refreshed_at": "2026-12-26T02:10:00Z",
+    "expected_refresh_by": "2027-01-02T00:00:00Z", "unloaded_filings": 0 },
+  "sources": [], "model_versions": [], "disclaimer": "..."
+}
+```
+
 `status`: `ok` | `not_in_pilot` (symbol outside the pilot sample) | `unavailable` (pilot symbol,
-dataset or snapshot missing). `reason` is `null` when `status` is `ok`; otherwise one code:
-`not_in_pilot`, `data_missing`, `stale_data`.
+no snapshot loaded yet). `reason` is `null` when `status` is `ok`; otherwise one code:
+`not_in_pilot`, `data_missing`.
 
 Point-in-time rule: the response is "as known at `meta.as_of`" — the latest disclosure with
 `announced_at <= as_of`. `sector_percentile`, `sector_peer_count` and `own_history_percentile`
@@ -809,13 +895,15 @@ in-memory fallback with a one-line note. No personal data. No server sync.
 |---|---|---|
 | Loading | request in flight | Skeleton at final size (per design) |
 | Fresh | `meta.data_status = "fresh"` | Normal render with `as_of` |
-| Stale | `meta.data_status = "stale"` | **Panel-level stale banner**: "Stale data · showing close of `<loaded_session>` · `<sessions_missing>` session(s) missing". Values from the older session keep their `as_of`. Top bar shows `loaded_session`. No auto retry; "Check again" link allowed |
-| Partial | `meta.data_status = "partial"` | **No stale banner.** Panel renders for the current session. Each missing field shows its one-line state with reason. Quiet panel-header note: "Some data missing for `<expected_session>`". Retry link only for `data_missing` |
-| Unavailable | `meta.data_status = "unavailable"` (HTTP 409) | Panel shows "Data for this panel is not ready yet" + manual retry link; `/v1/status/data` shows readiness |
+| Stale (session basis) | `meta.data_status = "stale"`, `freshness_basis = "session"` | **Panel-level stale banner**: "Stale data · showing close of `<loaded_session>` · `<sessions_missing>` session(s) missing". Values from the older session keep their `as_of`. Top bar shows `loaded_session`. No auto retry; "Check again" link allowed |
+| Stale (disclosure basis) | `meta.data_status = "stale"`, `freshness_basis = "disclosure"` | Panel-level stale banner worded for filings: "Newer filing not yet loaded" (`disclosure_missing`) or "Fundamentals check overdue · last checked `<last_refreshed_at>`". No session wording |
+| Partial | `meta.data_status = "partial"` | **No stale banner.** Panel renders for the current session. Each missing field shows its one-line state with reason. Quiet panel-header note: "Some data missing for `<expected_session>`". Retry link only for `data_missing`. A permanent `not_applicable_for_sector` absence is not partial |
+| No trade | `meta.data_status = "fresh"`, `summary.price.trade_status = "no_trade"` | Not stale and no stale banner. Price values are from `last_traded_session`; show "Last traded `<date>`" where provenance is shown. No synthetic zero-volume row |
 | Field absent | `null` + reason (absence rule §2.4) | One-line state with the reason. No placeholder numbers. Retry link only for `data_missing` (and `stale_data` under the stale banner) |
 | Not in prototype | `reason: "not_in_prototype"` | Defined empty state, no placeholder numbers |
 | Not in pilot | `reason: "not_in_pilot"` | Fundamentals panel shows the pilot scope note |
 | Forecast unavailable | `forecast_status = "unavailable"` + reason (§5.8) | Per-horizon reason; one panel empty state when all requested horizons are unavailable |
+| Dataset not loaded | HTTP 409 `data_unavailable` error envelope, no `meta`/`data` (not a `data_status`) | Panel shows "Data for this panel is not ready yet" + manual retry link; `/v1/status/data` shows readiness |
 | Error | error envelope + HTTP code (§2.5) | Panel-level error with retry; never a blank page. 404 = stock page message |
 | Service not ready | 503 + `Retry-After` | Global banner; follow `Retry-After`; last data stays with its timestamps |
 | Network / timeout | no response in 10 s | Same as 500: one automatic retry, then panel error + retry link |
@@ -918,6 +1006,15 @@ questions stay here as the record.
   `not_validated`, `not_applicable_for_sector` (`absence_reason`) and `stale_reason`; error
   `retryable` field plus endpoint/panel/global levels and retry rules; §5.8 forecast reason
   precedence and partial-block rules; §5.2 `last_traded_session`; §8 state table rewritten.
+- v1.2 (2026-12-29): three user review findings fixed (D-26, D-27, D-28). (1) `loaded_session`
+  is the validated market session, never per symbol; no-trade/suspended sessions use
+  `summary.price.trade_status` (`traded` | `no_trade`) + `last_traded_session` and stay `fresh`
+  (§2.7, §5.2). (2) `data_status` drops `unavailable`; a dataset never loaded is HTTP 409
+  `data_unavailable` only, with no `meta` or `data` (§2.1, §2.5, §8). (3) Fundamentals use
+  `freshness_basis: "disclosure"` and `meta.disclosure`: quarterly figures are stale only when a
+  newer filing is not loaded (`disclosure_missing`) or the weekly check is overdue — never because
+  a trading session passed (§2.8, §5.5). New enums: `freshness_basis`, `trade_status`,
+  `stale_reason` adds `disclosure_missing`.
 
 ---
 

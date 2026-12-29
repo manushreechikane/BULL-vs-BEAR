@@ -30,7 +30,7 @@ Last update: 2026-12-29.
 | F-09 | P1: features, labels, walk-forward harness, model ladder, calibration, conformal | TODO | — |
 | F-10 | P1: pilot fundamentals (10–15 Nifty 50 companies, point-in-time) | TODO | — |
 | F-11 | P3–P5: risk, evidence, provisional Bull/Bear, API, SHAP, gold set | TODO | — |
-| F-12 | M2 contract review: staleness, stale vs partial, null reasons, API errors, forecast unavailable | **DONE (Freebuff side)** | `docs/architecture/05-m2-state-review.md`; contract v1.1 published for M2 confirmation. M2 stays open until Subframe delivers state designs (S-04, X-02) |
+| F-12 | M2 contract review: staleness, stale vs partial, null reasons, API errors, forecast unavailable | **DONE (Freebuff side)** | `docs/architecture/05-m2-state-review.md`; contract v1.2 published for M2 confirmation (D-26 no-trade sessions, D-27 409 is an error not a `data_status`, D-28 fundamentals disclosure freshness). M2 stays open until Subframe delivers state designs (S-04, X-02) |
 
 ## Subframe tasks (design and frontend)
 

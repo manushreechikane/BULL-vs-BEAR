@@ -21,8 +21,8 @@ Last update: 2026-12-29.
 | I-10 | Chart overlays | UI overlays (SMA 50/200, Bollinger) could be computed in frontend and disagree with backend indicators | Contract §5.3 — overlays come from the API `series` | Subframe (use API fields) | **RESOLVED** — spec: overlays drawn from API `series`, never recomputed |
 | I-11 | Coordination files | Windows case collision: Freebuff's `DECISIONS.md` overwrote Subframe's `decisions.md` (O1–O10 proposals) | `decisions.md` "Open proposals" restored from `status-subframe.md`; O10 text lost | Subframe (correct O-list); both (use exact file names) | **RESOLVED** — Subframe confirmed the reconstruction and restated O10 in `decisions.md` |
 | I-12 | Next event field | Design shows "Next event" in stock risk; not a prototype data source | Contract v0.2 §5.9 — `next_event: null` + `not_in_prototype` | Subframe (remove or partial state) | **RESOLVED** — contract v0.2; upcoming event removed from the stock screen (Subframe, 2026-12-29) |
-| I-13 | Stale vs partial in design spec | Interaction spec treats `data_status` as one rule ("handles its own `data_status` fresh / stale / partial / unavailable") | Contract v1.1 §2.1, §2.7, §8 — stale = panel banner with older session; partial = current session with inline missing states, no banner | Subframe (design spec) | **OPEN** — M2 |
-| I-14 | State designs for both screens | Loading, stale, partial, missing fields, API error + retry, global 503 and forecast unavailable are not drawn as screens or states | `05-m2-state-review.md` §5–§7; contract v1.1 §8 | Subframe (design) | **OPEN** — M2 (S-04, X-02) |
+| I-13 | Stale vs partial in design spec | Interaction spec treats `data_status` as one rule ("handles its own `data_status` fresh / stale / partial / unavailable") | Contract v1.2 §2.1, §2.7, §2.8, §8 — three values only (`fresh`, `stale`, `partial`); 409 with no data is an error state; stale = panel banner, partial = inline missing states, no banner; fundamentals stale is worded for filings, no-trade is shown as "last traded", not stale | Subframe (design spec) | **OPEN** — M2 |
+| I-14 | State designs for both screens | Loading, stale (session and fundamentals), partial, no-trade symbol, missing fields, API error + retry, 409 not-ready, global 503 and forecast unavailable are not drawn as screens or states | `05-m2-state-review.md` §1.1–§1.2, §5, §7; contract v1.2 §8 | Subframe (design) | **OPEN** — M2 (S-04, X-02) |
 
 ## Details
 
@@ -133,8 +133,10 @@ interaction spec ("Data source per panel") still describes one rule for both.
 ### I-14 State designs for both screens
 M2 needs drawn/specified states per panel: loading, stale banner, partial/missing field, API
 error with retry, global 503 banner, and forecast unavailable (model not accepted, insufficient
-history, data missing/stale). Rules to design against are in `05-m2-state-review.md` §5–§7 and
-contract v1.1 §8.
+history, data missing/stale). Also two separate cases from D-26 and D-28: a no-trade/suspended
+symbol (shown as "last traded <date>", not stale), and a stale fundamentals panel (worded for
+filings, not for trading sessions). 409 not-ready is an error state, not a fourth `data_status`.
+Rules to design against are in `05-m2-state-review.md` §1.1–§1.2, §5, §7 and contract v1.2 §8.
 
 ## Subframe update, 2026-12-29 (after D-22)
 
