@@ -5,3 +5,11 @@
 .DS_Store
 Thumbs.db
 *.swp
+
+# Frontend (Next.js)
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/next-env.d.ts
+frontend/*.tsbuildinfo
+.env*.local
